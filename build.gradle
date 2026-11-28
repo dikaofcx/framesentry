@@ -1,0 +1,101 @@
+plugins {
+    id 'net.fabricmc.fabric-loom-remap' version '1.19.6'
+}
+
+group = project.maven_group
+version = project.mod_version
+
+base {
+    archivesName = project.archives_base_name
+}
+
+def generatedNativeResources = layout.buildDirectory.dir('generated/rust-resources')
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+    withSourcesJar()
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+
+tasks.withType(Test).configureEach {
+    useJUnitPlatform()
+}
+
+processResources {
+    inputs.property 'version', project.version
+    from generatedNativeResources
+    filesMatching('fabric.mod.json') {
+        expand 'version': project.version
+    }
+}
+
+tasks.register('buildRustNative') {
+    group = 'build'
+    description = 'Builds and bundles the optional Rust JNI library for the current host OS/architecture.'
+    inputs.files(fileTree('rust') { exclude 'target/**' })
+    outputs.dir(generatedNativeResources)
+
+    onlyIf {
+        if (project.hasProperty('skipRust')) {
+            logger.lifecycle('Skipping Rust native build because -PskipRust was specified.')
+            return false
+        }
+        try {
+            def check = new ProcessBuilder('cargo', '--version').redirectErrorStream(true).start()
+            return check.waitFor() == 0
+        } catch (Exception ignored) {
+            logger.lifecycle('Cargo not found; the mod will use its Java fallback.')
+            return false
+        }
+    }
+
+    doLast {
+        def cargo = new ProcessBuilder('cargo', 'build', '--manifest-path', 'rust/Cargo.toml', '--release')
+                .directory(projectDir)
+                .inheritIO()
+                .start()
+        if (cargo.waitFor() != 0) {
+            throw new GradleException('Cargo failed to build the FrameSentry native library.')
+        }
+
+        def os = System.getProperty('os.name').toLowerCase(Locale.ROOT)
+        def arch = System.getProperty('os.arch').toLowerCase(Locale.ROOT)
+        def platform = os.contains('win') ? 'windows'
+                : (os.contains('mac') || os.contains('darwin') ? 'macos'
+                : (os.contains('linux') ? 'linux' : null))
+        def normalizedArch = (arch == 'amd64' || arch == 'x86_64') ? 'x86_64'
+                : (arch == 'aarch64' || arch == 'arm64' ? 'aarch64' : null)
+        if (platform == null || normalizedArch == null) {
+            throw new GradleException("Unsupported native build host: ${os}/${arch}.")
+        }
+
+        def libraryName = platform == 'windows' ? 'framesentry_native.dll'
+                : (platform == 'macos' ? 'libframesentry_native.dylib' : 'libframesentry_native.so')
+        def library = file("rust/target/release/${libraryName}")
+        if (!library.exists()) {
+            throw new GradleException("Cargo completed but did not produce ${library}.")
+        }
+        copy {
+            from library
+            into generatedNativeResources.get().dir("native/${platform}-${normalizedArch}").asFile
+        }
+        logger.lifecycle("Bundled FrameSentry Rust JNI library for ${platform}-${normalizedArch}.")
+    }
+}
+
+processResources.dependsOn tasks.named('buildRustNative')

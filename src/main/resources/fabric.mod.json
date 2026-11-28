@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "framesentry",
+  "version": "${version}",
+  "name": "FrameSentry",
+  "description": "Automatically adapts client-side render distance to low or recovering FPS.",
+  "authors": ["Dika"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.dika.framesentry.FrameSentryClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

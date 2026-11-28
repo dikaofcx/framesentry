@@ -1,0 +1,9 @@
+[package]
+name = "framesentry-native"
+version = "0.2.0"
+edition = "2021"
+license = "MIT"
+
+[lib]
+name = "framesentry_native"
+crate-type = ["cdylib"]
