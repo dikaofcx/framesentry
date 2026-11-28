@@ -10,6 +10,7 @@ class FrameSentryConfigTest {
     void freshDefaultsKeepGlobalEntityShadowsAndEnableAdaptiveDistanceGate() {
         FrameSentryConfig config = FrameSentryConfig.defaults();
 
+        assertTrue(config.optimizeEntityRenderDistance());
         assertFalse(config.optimizeEntityShadows());
         assertTrue(config.optimizeEntityShadowDistance());
     }
@@ -18,6 +19,7 @@ class FrameSentryConfigTest {
     void legacyConfigWithoutShadowKeysUsesSafeDefaults() {
         FrameSentryConfig config = new FrameSentryConfig(new Properties());
 
+        assertTrue(config.optimizeEntityRenderDistance());
         assertFalse(config.optimizeEntityShadows());
         assertTrue(config.optimizeEntityShadowDistance());
     }

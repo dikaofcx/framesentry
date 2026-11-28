@@ -5,7 +5,9 @@
   "compatibilityLevel": "JAVA_21",
   "refmap": "framesentry.refmap.json",
   "client": [
-    "EntityRenderDispatcherMixin"
+    "EntityRenderDispatcherMixin",
+    "ParticleManagerMixin",
+    "ParticlePositionAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

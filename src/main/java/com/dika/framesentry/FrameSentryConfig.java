@@ -23,6 +23,10 @@ final class FrameSentryConfig {
             min_simulation_distance=2
             min_entity_distance=0.5
             entity_distance_step=0.1
+            min_entity_render_distance=24
+            entity_render_distance_step=8
+            min_particle_render_distance=24
+            particle_render_distance_step=8
             min_entity_shadow_distance=24
             entity_shadow_distance_step=8
             min_biome_blend=0
@@ -34,6 +38,8 @@ final class FrameSentryConfig {
             optimize_graphics=true
             optimize_ambient_occlusion=true
             optimize_entity_shadows=false
+            optimize_entity_render_distance=true
+            optimize_particle_render_distance=true
             optimize_entity_shadow_distance=true
             optimize_biome_blend=true
             """;
@@ -77,12 +83,18 @@ final class FrameSentryConfig {
     int minSimulationDistance() { return integer("min_simulation_distance", 2, 2, 32); }
     double minEntityDistance() { return decimal("min_entity_distance", 0.5, 0.5, 5.0); }
     double entityDistanceStep() { return decimal("entity_distance_step", 0.1, 0.05, 1.0); }
+    int minEntityRenderDistance() { return integer("min_entity_render_distance", 24, 8, 63); }
+    int entityRenderDistanceStep() { return integer("entity_render_distance_step", 8, 1, 32); }
+    int minParticleRenderDistance() { return integer("min_particle_render_distance", 24, 8, 63); }
+    int particleRenderDistanceStep() { return integer("particle_render_distance_step", 8, 1, 32); }
     int minEntityShadowDistance() { return integer("min_entity_shadow_distance", 24, 8, 63); }
     int entityShadowDistanceStep() { return integer("entity_shadow_distance_step", 8, 1, 32); }
     int minBiomeBlend() { return integer("min_biome_blend", 0, 0, 7); }
     boolean optimizeRenderDistance() { return bool("optimize_render_distance", true); }
     boolean optimizeSimulationDistance() { return bool("optimize_simulation_distance", true); }
     boolean optimizeEntityDistance() { return bool("optimize_entity_distance", true); }
+    boolean optimizeEntityRenderDistance() { return bool("optimize_entity_render_distance", true); }
+    boolean optimizeParticleRenderDistance() { return bool("optimize_particle_render_distance", true); }
     boolean optimizeParticles() { return bool("optimize_particles", true); }
     boolean optimizeClouds() { return bool("optimize_clouds", true); }
     boolean optimizeGraphics() { return bool("optimize_graphics", true); }
