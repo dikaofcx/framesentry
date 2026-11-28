@@ -1,7 +1,6 @@
 package com.dika.framesentry;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.function.IntUnaryOperator;
@@ -107,11 +106,17 @@ public final class FrameSentryClient implements ClientModInitializer {
     private static void beginSession(MinecraftClient client) {
         var options = client.options;
         boolean optimizeRenderDistance = config.optimizeRenderDistance();
-        if (optimizeRenderDistance && rustPerfGovernorEnabled()) {
+        ModCompatibility.Snapshot compatibility = ModCompatibility.evaluate(config, compatibilityRuntime());
+        ModCompatibility.Owner renderDistanceOwner = compatibility.owner(ModCompatibility.Domain.RENDER_DISTANCE);
+        if (optimizeRenderDistance && renderDistanceOwner != ModCompatibility.Owner.FRAME_SENTRY) {
             optimizeRenderDistance = false;
-            LOGGER.warn("RustPerf governor is enabled or its state is unknown; FrameSentry will not "
-                    + "control render distance. Set governor=false in config/rustperf.json to give "
-                    + "FrameSentry ownership.");
+            if (renderDistanceOwner == ModCompatibility.Owner.RUST_PERF) {
+                LOGGER.info("RustPerf {} owns render distance; FrameSentry is yielding.",
+                        compatibility.summaryVersion());
+            } else {
+                LOGGER.warn("RustPerf version/config is missing or unclear; FrameSentry is yielding "
+                        + "render-distance control to avoid competing writers.");
+            }
         }
         adaptiveOptions = List.of(
                 integerOption(options.getViewDistance(), optimizeRenderDistance, config.minRenderDistance()),
@@ -136,25 +141,15 @@ public final class FrameSentryClient implements ClientModInitializer {
         LOGGER.info("Automatic FPS tuning started for this world.");
     }
 
-    private static boolean rustPerfGovernorEnabled() {
-        Path configPath = FabricLoader.getInstance().getConfigDir().resolve("rustperf.json");
-        boolean rustPerfPresent = FabricLoader.getInstance().isModLoaded("rustperf") || Files.exists(configPath);
-        if (!rustPerfPresent) return false;
-        try {
-            if (Files.notExists(configPath)) {
-                LOGGER.warn("RustPerf is loaded, but config/rustperf.json is missing; avoiding render-distance ownership until it is readable.");
-                return true;
-            }
-            var setting = RustPerfConfigPolicy.governorEnabled(Files.readString(configPath));
-            if (setting.isEmpty()) {
-                LOGGER.warn("Could not find RustPerf's governor setting in config/rustperf.json; avoiding render-distance ownership.");
-                return true;
-            }
-            return setting.get();
-        } catch (IOException exception) {
-            LOGGER.warn("Could not read config/rustperf.json; avoiding render-distance ownership.", exception);
-            return true;
-        }
+    static ModCompatibility.Runtime compatibilityRuntime() {
+        FabricLoader loader = FabricLoader.getInstance();
+        Path configPath = loader.getConfigDir().resolve("rustperf.json");
+        var rustPerf = loader.getModContainer("rustperf");
+        String version = rustPerf.map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse("");
+        var governor = rustPerf.isPresent()
+                ? RustPerfConfigPolicy.readGovernor(configPath)
+                : java.util.Optional.<Boolean>empty();
+        return new ModCompatibility.Runtime(rustPerf.isPresent(), version, governor);
     }
 
     private static void finishSession() {

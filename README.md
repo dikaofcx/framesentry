@@ -1,4 +1,4 @@
-# FrameSentry — Fabric FPS Booster 0.4.3
+# FrameSentry — Fabric FPS Booster 0.4.4
 
 FrameSentry is an automatic client-side performance tuner for Minecraft Java **1.21.1**. Put the JAR in `mods`; tuning starts when a world opens. It has no chat commands.
 
@@ -14,11 +14,11 @@ The particle gate caches the camera position and squared culling radius once per
 
 ## Ownership with RustPerf
 
-For the RustPerf 1.6.2 pairing, keep RustPerf's `governor=false` so FrameSentry alone can adjust render distance. FrameSentry checks `config/rustperf.json` at world start; if the governor is enabled, RustPerf is present but the setting is missing, or the file cannot be read, FrameSentry stands down from render-distance control for that world. It does not edit RustPerf's config. The recommended split is FrameSentry for view distance, entity scale/render distance, particle and shadow distance, clouds, and biome blend; RustPerf for chunk meshing, entity `shouldRender` culling, and PerfMode. FrameSentry adds no chunk-meshing or `shouldRender` hook. Entity distance gates can still compound visually, so if mobs disappear, disable one of the two entity-culling settings first.
+RustPerf versions before 1.11.0 use the legacy `governor` setting: `governor=false` lets FrameSentry adjust render distance; `true`, missing, or unreadable config makes FrameSentry yield that setting to avoid competing writers. For RustPerf 1.11.0 and later, ownership is handed off per setting: RustPerf yields settings enabled in FrameSentry's config, and can control the remaining shared settings. FrameSentry never edits RustPerf's config. The Mod Menu compatibility pages show the detected owner for each setting and render hook. RustPerf keeps its chunk-builder, mipmap, FPS-cap, chunk-meshing, and entity-frustum hooks; FrameSentry adds no chunk-meshing or entity `shouldRender` hook. Entity distance gates can still compound visually, so if mobs disappear, disable one of the two entity-culling settings first.
 
 ## In-game configuration
 
-Install **Mod Menu 11.0.3** for Minecraft 1.21–1.21.1 to open FrameSentry's settings from the Mods screen. The config screen is split into controller, quality, render-gate, and limit sections. Change values with the controls, then choose **Apply** to save `config/framesentry.properties` and activate the new configuration immediately. **Close** discards edits that were not applied.
+Install **Mod Menu 11.0.3** for Minecraft 1.21–1.21.1 to open FrameSentry's settings from the Mods screen. The config screen includes controller, quality, render-gate, limit, and three compatibility pages that show current per-domain ownership. Render-distance and simulation-distance floors cannot be set below 8 and 6 chunks. Choose **Apply** to save `config/framesentry.properties` and activate the new configuration immediately. **Close** discards edits that were not applied.
 
 Mod Menu is optional: without it, FrameSentry still loads and tunes automatically using the config file. Edit `config/framesentry.properties` before launch if you do not install Mod Menu. The optional API dependency is not bundled into the FrameSentry JAR and is not a startup requirement.
 
@@ -35,8 +35,8 @@ On first launch, FrameSentry creates `config/framesentry.properties`. Set `enabl
 - `min_block_entity_render_distance=32`, `block_entity_render_distance_step=8`: configure that gate's minimum radius and per-step change.
 - `optimize_entity_shadow_distance=true`: enable the distant entity-shadow render gate.
 - `optimize_entity_shadows=false`: leave Minecraft's global shadow toggle untouched; set `true` to opt into reducing all entity shadows.
-- `min_entity_shadow_distance=24`, `entity_shadow_distance_step=8`: configure the entity-shadow gate.
-- `min_render_distance`, `min_simulation_distance`, `min_entity_distance`, `entity_distance_step`, `min_biome_blend`: choose vanilla quality floors and adjustment size.
+- `min_entity_shadow_distance=32`, `entity_shadow_distance_step=8`: configure the entity-shadow gate.
+- `min_render_distance` (minimum 8), `min_simulation_distance` (minimum 6), `min_entity_distance`, `entity_distance_step`, `min_biome_blend`: choose vanilla quality floors and adjustment size.
 - `min_entity_render_distance`, `entity_render_distance_step`, `min_particle_render_distance`, `particle_render_distance_step`: configure the mob and particle render gates.
 
 An existing config with the old generated-default comment is migrated from the shipped 500-FPS target and unsafe shipped values to the new automatic/safe defaults. Values that differ from those old defaults are preserved; a positive target differing from the old 500 default remains unchanged.
@@ -44,7 +44,7 @@ An existing config with the old generated-default comment is migrated from the s
 ## Install
 
 1. Install Fabric Loader and a compatible Fabric API for Minecraft **1.21.1**. Mod Menu 11.0.3 is optional and only needed for the in-game settings button.
-2. Download the compatible JAR from the [project releases page](https://github.com/dikaofcx/framesentry/releases) and put it in the instance's `mods` folder. A locally built 0.4.3 JAR is available at `build/libs/framesentry-0.4.3.jar`.
+2. Download the compatible JAR from the [project releases page](https://github.com/dikaofcx/framesentry/releases) and put it in the instance's `mods` folder. A locally built 0.4.4 JAR is available at `build/libs/framesentry-0.4.4.jar`.
 3. Launch the Fabric profile. FrameSentry activates automatically when you enter a world.
 
 Requirements: Minecraft Java 1.21.1, Java 21+, Fabric Loader 0.16+, and Fabric API. The mod is pure Java and contains no OS-specific native binaries.
@@ -56,7 +56,7 @@ Requirements: Minecraft Java 1.21.1, Java 21+, Fabric Loader 0.16+, and Fabric A
 ./gradlew test
 ```
 
-The installable JAR is written to `build/libs/framesentry-0.4.3.jar`.
+The installable JAR is written to `build/libs/framesentry-0.4.4.jar`.
 
 ## Project links
 
@@ -70,7 +70,7 @@ FrameSentry is distributed under the MIT License. See [LICENSE](LICENSE).
 
 ---
 
-# FrameSentry — Fabric FPS Booster 0.4.3
+# FrameSentry — Fabric FPS Booster 0.4.4
 
 FrameSentry adalah tuner performa otomatis di sisi client untuk Minecraft Java **1.21.1**. Taruh JAR di folder `mods`; tuning mulai otomatis saat masuk dunia. Tidak ada chat command.
 
@@ -86,11 +86,11 @@ Gate partikel menyimpan posisi kamera dan radius culling kuadrat sekali per pros
 
 ## Pembagian ownership dengan RustPerf
 
-Untuk pairing RustPerf 1.6.2, biarkan `governor=false` agar hanya FrameSentry yang mengatur jarak render. Saat masuk dunia, FrameSentry memeriksa `config/rustperf.json`; jika governor aktif, RustPerf terdeteksi tetapi setting-nya hilang, atau file tak bisa dibaca, FrameSentry tidak mengatur jarak render selama sesi itu. Konfigurasi RustPerf tidak diubah. Pembagian yang disarankan: FrameSentry mengurus jarak view, skala/jarak render entity, jarak partikel dan shadow, awan, serta biome blend; RustPerf mengurus chunk meshing, culling entity `shouldRender`, dan PerfMode. FrameSentry tidak menambah hook chunk meshing atau `shouldRender`. Dua gate entity tetap bisa menumpuk secara visual; jika mob hilang, matikan salah satu setting culling entity dulu.
+RustPerf sebelum 1.11.0 masih memakai `governor`: `governor=false` memberi FrameSentry hak mengatur jarak render; jika `true`, file hilang, atau tidak terbaca, FrameSentry mengalah agar tidak ada dua penulis. Mulai RustPerf 1.11.0, ownership ditentukan per pengaturan: RustPerf mengalah pada opsi yang diaktifkan di config FrameSentry dan bisa mengurus sisanya. FrameSentry tidak mengubah config RustPerf. Tiga halaman kompatibilitas di Mod Menu memperlihatkan owner yang terdeteksi untuk tiap pengaturan dan hook render. Chunk builder, mipmap, cap FPS, chunk meshing, dan hook frustum entity tetap milik RustPerf; FrameSentry tidak memasang hook chunk meshing atau entity `shouldRender`. Gate jarak entity bisa tetap menumpuk secara visual; kalau mob menghilang, matikan salah satu opsi culling entity.
 
 ## Pengaturan di dalam game
 
-Pasang **Mod Menu 11.0.3** untuk Minecraft 1.21–1.21.1 agar bisa membuka pengaturan FrameSentry dari layar Mods. Layar konfigurasi dibagi ke bagian controller, quality, render gate, dan batas. Ubah nilai lewat kontrolnya, lalu pilih **Terapkan** untuk menyimpan ke `config/framesentry.properties` dan langsung mengaktifkan konfigurasi baru. Tombol **Tutup** membuang perubahan yang belum diterapkan.
+Pasang **Mod Menu 11.0.3** untuk Minecraft 1.21–1.21.1 agar bisa membuka pengaturan FrameSentry dari layar Mods. Layar konfigurasi berisi controller, quality, render gate, batas, dan tiga halaman kompatibilitas untuk melihat ownership per domain. Floor jarak render dan simulasi tidak bisa diturunkan di bawah 8 dan 6 chunk. Pilih **Terapkan** untuk menyimpan ke `config/framesentry.properties` dan langsung mengaktifkan konfigurasi baru; **Tutup** membuang perubahan yang belum diterapkan.
 
 Mod Menu opsional: tanpa Mod Menu, FrameSentry tetap aktif otomatis memakai file konfigurasi. Kalau tidak memasang Mod Menu, edit `config/framesentry.properties` sebelum meluncurkan game. API Mod Menu tidak ikut dibundel ke JAR FrameSentry dan bukan syarat startup.
 
@@ -107,8 +107,8 @@ Saat pertama kali diluncurkan, FrameSentry membuat `config/framesentry.propertie
 - `min_block_entity_render_distance=32`, `block_entity_render_distance_step=8`: atur radius minimum dan besar langkah gate tersebut.
 - `optimize_entity_shadow_distance=true`: aktifkan gate render shadow entity jauh.
 - `optimize_entity_shadows=false`: biarkan toggle shadow global Minecraft tetap seperti semula; isi `true` jika ingin mengurangi semua shadow entity.
-- `min_entity_shadow_distance=24`, `entity_shadow_distance_step=8`: atur gate shadow entity.
-- `min_render_distance`, `min_simulation_distance`, `min_entity_distance`, `entity_distance_step`, `min_biome_blend`: atur batas kualitas vanilla dan besar langkah.
+- `min_entity_shadow_distance=32`, `entity_shadow_distance_step=8`: atur gate shadow entity.
+- `min_render_distance` (minimum 8), `min_simulation_distance` (minimum 6), `min_entity_distance`, `entity_distance_step`, `min_biome_blend`: atur batas kualitas vanilla dan besar langkah.
 - `min_entity_render_distance`, `entity_render_distance_step`, `min_particle_render_distance`, `particle_render_distance_step`: atur gate render mob dan partikel.
 
 Config dari default versi lama yang masih memiliki komentar default bawaan akan dimigrasikan dari target 500 FPS dan nilai bawaan yang berisiko ke target otomatis serta batas baru yang lebih aman. Nilai yang berbeda dari default lama dipertahankan; target positif selain default lama 500 tetap dipertahankan.
@@ -116,7 +116,7 @@ Config dari default versi lama yang masih memiliki komentar default bawaan akan 
 ## Instalasi
 
 1. Pasang Fabric Loader dan Fabric API yang cocok untuk Minecraft **1.21.1**. Mod Menu 11.0.3 opsional dan hanya diperlukan untuk membuka tombol pengaturan di game.
-2. Unduh JAR yang cocok dari [halaman rilis proyek](https://github.com/dikaofcx/framesentry/releases), lalu salin ke folder `mods` instance. Build lokal 0.4.3 tersedia di `build/libs/framesentry-0.4.3.jar`.
+2. Unduh JAR yang cocok dari [halaman rilis proyek](https://github.com/dikaofcx/framesentry/releases), lalu salin ke folder `mods` instance. Build lokal 0.4.4 tersedia di `build/libs/framesentry-0.4.4.jar`.
 3. Jalankan profil Fabric. FrameSentry aktif otomatis saat masuk dunia.
 
 Syarat: Minecraft Java 1.21.1, Java 21+, Fabric Loader 0.16+, dan Fabric API. Mod ini Java murni tanpa binary khusus OS.
@@ -128,7 +128,7 @@ Syarat: Minecraft Java 1.21.1, Java 21+, Fabric Loader 0.16+, dan Fabric API. Mo
 ./gradlew test
 ```
 
-JAR install tersedia di `build/libs/framesentry-0.4.3.jar`.
+JAR install tersedia di `build/libs/framesentry-0.4.4.jar`.
 
 ## Tautan proyek
 

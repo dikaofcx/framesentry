@@ -127,6 +127,7 @@ final class FrameSentryConfig {
         Files.createDirectories(parent);
         Path temporary = Files.createTempFile(parent, path.getFileName().toString(), ".tmp");
         try {
+            normalizeDistanceFloors();
             try (OutputStream output = Files.newOutputStream(temporary)) {
                 values.store(output, "FrameSentry FPS Booster settings");
             }
@@ -183,6 +184,15 @@ final class FrameSentryConfig {
         return replaced.toString();
     }
 
+    private void normalizeDistanceFloors() {
+        if (values.containsKey("min_render_distance")) {
+            values.setProperty("min_render_distance", Integer.toString(minRenderDistance()));
+        }
+        if (values.containsKey("min_simulation_distance")) {
+            values.setProperty("min_simulation_distance", Integer.toString(minSimulationDistance()));
+        }
+    }
+
     static FrameSentryConfig defaults() {
         Properties values = new Properties();
         try {
@@ -199,8 +209,8 @@ final class FrameSentryConfig {
     int sampleTicks() { return integer("sample_ticks", 20, 1, 200); }
     int lowFpsSamples() { return integer("low_fps_samples", 2, 1, 20); }
     int recoverySamples() { return integer("recovery_samples", 4, 1, 20); }
-    int minRenderDistance() { return integer("min_render_distance", 8, 2, 32); }
-    int minSimulationDistance() { return integer("min_simulation_distance", 6, 2, 32); }
+    int minRenderDistance() { return integer("min_render_distance", 8, 8, 32); }
+    int minSimulationDistance() { return integer("min_simulation_distance", 6, 6, 32); }
     double minEntityDistance() { return decimal("min_entity_distance", 0.7, 0.5, 5.0); }
     double entityDistanceStep() { return decimal("entity_distance_step", 0.1, 0.05, 1.0); }
     int minEntityRenderDistance() { return integer("min_entity_render_distance", 48, 8, 63); }

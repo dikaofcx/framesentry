@@ -17,12 +17,17 @@ jobs:
           distribution: temurin
           java-version: '25'
       - uses: gradle/actions/setup-gradle@v4
+      - name: Read mod version
+        id: mod-version
+        run: echo "version=$(sed -n 's/^mod_version=//p' gradle.properties)" >> "$GITHUB_OUTPUT"
       - name: Run Java tests and build the mod
         run: ./gradlew clean build
       - name: Check installable JAR contents
         shell: bash
+        env:
+          MOD_VERSION: ${{ steps.mod-version.outputs.version }}
         run: |
-          jar_file=build/libs/framesentry-0.4.2.jar
+          jar_file="build/libs/framesentry-${MOD_VERSION}.jar"
           test -f "$jar_file"
           jar tf "$jar_file" | grep -Fxq fabric.mod.json
           jar tf "$jar_file" | grep -Fxq com/dika/framesentry/FrameSentryClient.class
@@ -40,9 +45,9 @@ jobs:
             echo "The Java-only JAR must not contain platform native binaries." >&2
             exit 1
           fi
-          unzip -p "$jar_file" fabric.mod.json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["id"] == "framesentry"; assert d["version"] == "0.4.2"; assert "framesentry.mixins.json" in d["mixins"]; assert "modmenu" in d["suggests"]; assert "modmenu" not in d["depends"]; print("FrameSentry metadata OK")'
+          unzip -p "$jar_file" fabric.mod.json | python3 -c 'import json,sys,os; d=json.load(sys.stdin); assert d["id"] == "framesentry"; assert d["version"] == os.environ["MOD_VERSION"]; assert "framesentry.mixins.json" in d["mixins"]; assert "modmenu" in d["suggests"]; assert "modmenu" not in d["depends"]; print("FrameSentry metadata OK")'
       - uses: actions/upload-artifact@v4
         with:
-          name: framesentry-0.4.2
-          path: build/libs/framesentry-0.4.2.jar
+          name: framesentry-${{ steps.mod-version.outputs.version }}
+          path: build/libs/framesentry-${{ steps.mod-version.outputs.version }}.jar
           if-no-files-found: error

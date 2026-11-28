@@ -69,6 +69,25 @@ class FrameSentryConfigTest {
     }
 
     @Test
+    void renderAndSimulationFloorsCannotBeSavedBelowSafeMinimums() throws IOException {
+        Path path = tempDir.resolve("framesentry.properties");
+        FrameSentryConfig config = FrameSentryConfig.defaults().copy();
+        config.setInteger("min_render_distance", 2);
+        config.setInteger("min_simulation_distance", 1);
+
+        assertEquals(8, config.minRenderDistance());
+        assertEquals(6, config.minSimulationDistance());
+        config.save(path);
+
+        FrameSentryConfig reloaded = FrameSentryConfig.load(path);
+        assertEquals(8, reloaded.minRenderDistance());
+        assertEquals(6, reloaded.minSimulationDistance());
+        String saved = Files.readString(path);
+        assertTrue(saved.contains("min_render_distance=8"));
+        assertTrue(saved.contains("min_simulation_distance=6"));
+    }
+
+    @Test
     void migratesGeneratedLegacyDefaultsButKeepsCommentsAndCustomValues() throws IOException {
         Path path = tempDir.resolve("framesentry.properties");
         String original = "# Keep this user comment\n"
