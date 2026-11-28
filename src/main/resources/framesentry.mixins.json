@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.dika.framesentry.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "refmap": "framesentry.refmap.json",
+  "client": [
+    "EntityRenderDispatcherMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

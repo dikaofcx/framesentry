@@ -23,6 +23,8 @@ final class FrameSentryConfig {
             min_simulation_distance=2
             min_entity_distance=0.5
             entity_distance_step=0.1
+            min_entity_shadow_distance=24
+            entity_shadow_distance_step=8
             min_biome_blend=0
             optimize_render_distance=true
             optimize_simulation_distance=true
@@ -31,13 +33,14 @@ final class FrameSentryConfig {
             optimize_clouds=true
             optimize_graphics=true
             optimize_ambient_occlusion=true
-            optimize_entity_shadows=true
+            optimize_entity_shadows=false
+            optimize_entity_shadow_distance=true
             optimize_biome_blend=true
             """;
 
     private final Properties values;
 
-    private FrameSentryConfig(Properties values) {
+    FrameSentryConfig(Properties values) {
         this.values = values;
     }
 
@@ -74,6 +77,8 @@ final class FrameSentryConfig {
     int minSimulationDistance() { return integer("min_simulation_distance", 2, 2, 32); }
     double minEntityDistance() { return decimal("min_entity_distance", 0.5, 0.5, 5.0); }
     double entityDistanceStep() { return decimal("entity_distance_step", 0.1, 0.05, 1.0); }
+    int minEntityShadowDistance() { return integer("min_entity_shadow_distance", 24, 8, 63); }
+    int entityShadowDistanceStep() { return integer("entity_shadow_distance_step", 8, 1, 32); }
     int minBiomeBlend() { return integer("min_biome_blend", 0, 0, 7); }
     boolean optimizeRenderDistance() { return bool("optimize_render_distance", true); }
     boolean optimizeSimulationDistance() { return bool("optimize_simulation_distance", true); }
@@ -82,7 +87,8 @@ final class FrameSentryConfig {
     boolean optimizeClouds() { return bool("optimize_clouds", true); }
     boolean optimizeGraphics() { return bool("optimize_graphics", true); }
     boolean optimizeAmbientOcclusion() { return bool("optimize_ambient_occlusion", true); }
-    boolean optimizeEntityShadows() { return bool("optimize_entity_shadows", true); }
+    boolean optimizeEntityShadows() { return bool("optimize_entity_shadows", false); }
+    boolean optimizeEntityShadowDistance() { return bool("optimize_entity_shadow_distance", true); }
     boolean optimizeBiomeBlend() { return bool("optimize_biome_blend", true); }
 
     private boolean bool(String key, boolean fallback) {

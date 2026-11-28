@@ -34,6 +34,7 @@ public final class FrameSentryClient implements ClientModInitializer {
     private static int recoverySamples;
     private static int lastFps;
     private static int lastTargetFps;
+    private static int entityShadowCullDistance;
 
     @Override
     public void onInitializeClient() {
@@ -111,6 +112,7 @@ public final class FrameSentryClient implements ClientModInitializer {
                 integerOption(options.getBiomeBlendRadius(), config.optimizeBiomeBlend(), config.minBiomeBlend())
         );
         adaptiveOptions.forEach(AdaptiveOption::begin);
+        entityShadowCullDistance = 0;
         sessionActive = true;
         ticksSinceSample = 0;
         lowFpsSamples = 0;
@@ -126,6 +128,7 @@ public final class FrameSentryClient implements ClientModInitializer {
         }
         LOGGER.info("Automatic FPS tuning stopped; restored {} unchanged settings.", restored);
         adaptiveOptions = List.of();
+        entityShadowCullDistance = 0;
         sessionActive = false;
         ticksSinceSample = 0;
         lowFpsSamples = 0;
@@ -138,6 +141,7 @@ public final class FrameSentryClient implements ClientModInitializer {
         for (AdaptiveOption<?> option : adaptiveOptions) {
             if (option.reduceQuality()) changed++;
         }
+        changed += reduceEntityShadowDistance();
         return changed;
     }
 
@@ -146,7 +150,30 @@ public final class FrameSentryClient implements ClientModInitializer {
         for (AdaptiveOption<?> option : adaptiveOptions) {
             if (option.recoverQuality()) changed++;
         }
+        changed += recoverEntityShadowDistance();
         return changed;
+    }
+
+    private static int reduceEntityShadowDistance() {
+        if (!config.optimizeEntityShadowDistance()) return 0;
+        int next = EntityShadowDistancePolicy.reduce(entityShadowCullDistance,
+                config.minEntityShadowDistance(), config.entityShadowDistanceStep());
+        if (next == entityShadowCullDistance) return 0;
+        entityShadowCullDistance = next;
+        return 1;
+    }
+
+    private static int recoverEntityShadowDistance() {
+        if (!config.optimizeEntityShadowDistance()) return 0;
+        int next = EntityShadowDistancePolicy.recover(entityShadowCullDistance,
+                config.entityShadowDistanceStep());
+        if (next == entityShadowCullDistance) return 0;
+        entityShadowCullDistance = next;
+        return 1;
+    }
+
+    public static int entityShadowCullDistance() {
+        return entityShadowCullDistance;
     }
 
     private static FpsTargetPolicy.Target currentTarget(MinecraftClient client) {
