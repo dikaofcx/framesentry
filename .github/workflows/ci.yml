@@ -19,10 +19,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Run Java tests and build the mod
         run: ./gradlew clean build
-      - name: Check release JAR contents
+      - name: Check installable JAR contents
         shell: bash
         run: |
-          jar_file=build/libs/framesentry-0.4.0.jar
+          jar_file=build/libs/framesentry-0.4.1.jar
           test -f "$jar_file"
           jar tf "$jar_file" | grep -Fxq fabric.mod.json
           jar tf "$jar_file" | grep -Fxq com/dika/framesentry/FrameSentryClient.class
@@ -30,12 +30,12 @@ jobs:
           jar tf "$jar_file" | grep -Fxq framesentry.refmap.json
           jar tf "$jar_file" | grep -Fxq com/dika/framesentry/mixin/EntityRenderDispatcherMixin.class
           if jar tf "$jar_file" | grep -Eq '(^native/|\.dll$|\.so$|\.dylib$)'; then
-            echo "The Java-only release must not contain platform native binaries." >&2
+            echo "The Java-only JAR must not contain platform native binaries." >&2
             exit 1
           fi
-          unzip -p "$jar_file" fabric.mod.json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["id"] == "framesentry"; assert d["version"] == "0.4.0"; assert "framesentry.mixins.json" in d["mixins"]; print("FrameSentry metadata OK")'
+          unzip -p "$jar_file" fabric.mod.json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["id"] == "framesentry"; assert d["version"] == "0.4.1"; assert "framesentry.mixins.json" in d["mixins"]; print("FrameSentry metadata OK")'
       - uses: actions/upload-artifact@v4
         with:
-          name: framesentry-0.4.0
-          path: build/libs/framesentry-0.4.0.jar
+          name: framesentry-0.4.1
+          path: build/libs/framesentry-0.4.1.jar
           if-no-files-found: error

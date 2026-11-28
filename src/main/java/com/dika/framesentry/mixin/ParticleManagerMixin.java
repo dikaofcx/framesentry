@@ -1,7 +1,7 @@
 package com.dika.framesentry.mixin;
 
 import com.dika.framesentry.FrameSentryClient;
-import com.dika.framesentry.ParticleRenderDistancePolicy;
+import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleManager;
 import net.minecraft.client.render.Camera;
@@ -9,10 +9,31 @@ import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.util.math.Vec3d;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ParticleManager.class)
 public abstract class ParticleManagerMixin {
+    private double framesentry$cameraX;
+    private double framesentry$cameraY;
+    private double framesentry$cameraZ;
+    private double framesentry$particleCullDistanceSquared;
+
+    @Inject(method = "renderParticles", at = @At("HEAD"))
+    private void framesentry$cacheParticleCullContext(LightmapTextureManager lightmap,
+                                                      Camera camera, float tickDelta,
+                                                      CallbackInfo callbackInfo) {
+        int maximumDistance = FrameSentryClient.particleRenderCullDistance();
+        framesentry$particleCullDistanceSquared = (double) maximumDistance * maximumDistance;
+        if (maximumDistance > 0) {
+            Vec3d cameraPosition = camera.getPos();
+            framesentry$cameraX = cameraPosition.x;
+            framesentry$cameraY = cameraPosition.y;
+            framesentry$cameraZ = cameraPosition.z;
+        }
+    }
+
     @Redirect(
             method = "renderParticles",
             at = @At(
@@ -22,15 +43,13 @@ public abstract class ParticleManagerMixin {
     )
     private void framesentry$skipDistantParticleGeometry(Particle particle, VertexConsumer vertices,
                                                          Camera camera, float tickDelta) {
-        int maximumDistance = FrameSentryClient.particleRenderCullDistance();
-        if (maximumDistance > 0) {
+        double maximumDistanceSquared = framesentry$particleCullDistanceSquared;
+        if (maximumDistanceSquared > 0.0) {
             ParticlePositionAccessor position = (ParticlePositionAccessor) particle;
-            Vec3d cameraPosition = camera.getPos();
-            double dx = position.framesentry$getX() - cameraPosition.x;
-            double dy = position.framesentry$getY() - cameraPosition.y;
-            double dz = position.framesentry$getZ() - cameraPosition.z;
-            if (ParticleRenderDistancePolicy.shouldCull(
-                    dx * dx + dy * dy + dz * dz, maximumDistance)) {
+            double dx = position.framesentry$getX() - framesentry$cameraX;
+            double dy = position.framesentry$getY() - framesentry$cameraY;
+            double dz = position.framesentry$getZ() - framesentry$cameraZ;
+            if (dx * dx + dy * dy + dz * dz > maximumDistanceSquared) {
                 return;
             }
         }

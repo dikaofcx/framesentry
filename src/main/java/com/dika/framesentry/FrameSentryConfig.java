@@ -11,10 +11,10 @@ import net.fabricmc.loader.api.FabricLoader;
 final class FrameSentryConfig {
     private static final String DEFAULTS = """
             # FrameSentry FPS Booster settings. Edit before launch; no chat commands are required.
-            # target_fps=0 follows Minecraft's FPS cap, or display refresh rate with VSync.
-            # auto_headroom_percent is a margin below that cap; 0 targets the full cap.
+            # target_fps=500 is the default optimization target; set 0 to follow the active cap.
+            # auto_headroom_percent applies only to automatic targets; 0 targets the full cap.
             enabled=true
-            target_fps=0
+            target_fps=500
             auto_headroom_percent=0
             sample_ticks=20
             low_fps_samples=2
@@ -74,7 +74,7 @@ final class FrameSentryConfig {
     }
 
     boolean enabled() { return bool("enabled", true); }
-    int targetFps() { return integer("target_fps", 0, 0, 1000); }
+    int targetFps() { return integer("target_fps", 500, 0, 1000); }
     int autoHeadroomPercent() { return integer("auto_headroom_percent", 0, 0, 50); }
     int sampleTicks() { return integer("sample_ticks", 20, 1, 200); }
     int lowFpsSamples() { return integer("low_fps_samples", 2, 1, 20); }
