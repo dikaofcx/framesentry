@@ -2,6 +2,13 @@ plugins {
     id 'net.fabricmc.fabric-loom-remap' version '1.19.6'
 }
 
+repositories {
+    maven {
+        name = 'Terraformers'
+        url = 'https://maven.terraformersmc.com/'
+    }
+}
+
 group = project.maven_group
 version = project.mod_version
 
@@ -14,6 +21,8 @@ dependencies {
     mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+    modCompileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
+    modLocalRuntime "com.terraformersmc:modmenu:${project.modmenu_version}"
     annotationProcessor 'net.fabricmc:sponge-mixin:0.17.5+mixin.0.8.7'
 
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'

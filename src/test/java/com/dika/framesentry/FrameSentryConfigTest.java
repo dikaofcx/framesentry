@@ -24,6 +24,8 @@ class FrameSentryConfigTest {
         FrameSentryConfig config = FrameSentryConfig.defaults();
 
         assertTrue(config.optimizeEntityRenderDistance());
+        assertTrue(config.optimizeBlockEntityRenderDistance());
+        assertEquals(32, config.minBlockEntityRenderDistance());
         assertFalse(config.optimizeEntityShadows());
         assertTrue(config.optimizeEntityShadowDistance());
     }
@@ -34,8 +36,24 @@ class FrameSentryConfigTest {
 
         assertEquals(500, config.targetFps());
         assertTrue(config.optimizeEntityRenderDistance());
+        assertTrue(config.optimizeBlockEntityRenderDistance());
         assertFalse(config.optimizeEntityShadows());
         assertTrue(config.optimizeEntityShadowDistance());
+    }
+
+    @Test
+    void savedSettingsReloadWithTheirUpdatedValues() throws IOException {
+        Path path = tempDir.resolve("framesentry.properties");
+        FrameSentryConfig config = FrameSentryConfig.defaults().copy();
+        config.setInteger("target_fps", 360);
+        config.setBoolean("optimize_block_entity_render_distance", false);
+        config.setInteger("min_block_entity_render_distance", 40);
+        config.save(path);
+
+        FrameSentryConfig reloaded = FrameSentryConfig.load(path);
+        assertEquals(360, reloaded.targetFps());
+        assertFalse(reloaded.optimizeBlockEntityRenderDistance());
+        assertEquals(40, reloaded.minBlockEntityRenderDistance());
     }
 
     @Test

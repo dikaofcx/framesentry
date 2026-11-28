@@ -2,6 +2,7 @@ package com.dika.framesentry;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.io.StringReader;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
@@ -32,6 +33,8 @@ final class FrameSentryConfig {
             entity_distance_step=0.1
             min_entity_render_distance=24
             entity_render_distance_step=8
+            min_block_entity_render_distance=32
+            block_entity_render_distance_step=8
             min_particle_render_distance=24
             particle_render_distance_step=8
             min_entity_shadow_distance=24
@@ -46,15 +49,22 @@ final class FrameSentryConfig {
             optimize_ambient_occlusion=true
             optimize_entity_shadows=false
             optimize_entity_render_distance=true
+            optimize_block_entity_render_distance=true
             optimize_particle_render_distance=true
             optimize_entity_shadow_distance=true
             optimize_biome_blend=true
             """;
 
     private final Properties values;
+    private final Path sourcePath;
 
     FrameSentryConfig(Properties values) {
+        this(values, null);
+    }
+
+    private FrameSentryConfig(Properties values, Path sourcePath) {
         this.values = values;
+        this.sourcePath = sourcePath;
     }
 
     static FrameSentryConfig load() throws IOException {
@@ -73,7 +83,47 @@ final class FrameSentryConfig {
         if (migrateLegacyZeroTarget(values)) {
             persistTargetFpsMigration(path);
         }
-        return new FrameSentryConfig(values);
+        return new FrameSentryConfig(values, path);
+    }
+
+    FrameSentryConfig copy() {
+        Properties copied = new Properties();
+        copied.putAll(values);
+        return new FrameSentryConfig(copied, sourcePath);
+    }
+
+    void setBoolean(String key, boolean value) {
+        values.setProperty(key, Boolean.toString(value));
+    }
+
+    void setInteger(String key, int value) {
+        values.setProperty(key, Integer.toString(value));
+    }
+
+    void setDecimal(String key, double value) {
+        values.setProperty(key, Double.toString(value));
+    }
+
+    void save() throws IOException {
+        save(sourcePath == null ? configPath() : sourcePath);
+    }
+
+    void save(Path path) throws IOException {
+        Path parent = path.toAbsolutePath().getParent();
+        Files.createDirectories(parent);
+        Path temporary = Files.createTempFile(parent, path.getFileName().toString(), ".tmp");
+        try {
+            try (OutputStream output = Files.newOutputStream(temporary)) {
+                values.store(output, "FrameSentry FPS Booster settings");
+            }
+            try {
+                Files.move(temporary, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException ignored) {
+                Files.move(temporary, path, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(temporary);
+        }
     }
 
     private static boolean migrateLegacyZeroTarget(Properties values) {
@@ -138,6 +188,8 @@ final class FrameSentryConfig {
     double entityDistanceStep() { return decimal("entity_distance_step", 0.1, 0.05, 1.0); }
     int minEntityRenderDistance() { return integer("min_entity_render_distance", 24, 8, 63); }
     int entityRenderDistanceStep() { return integer("entity_render_distance_step", 8, 1, 32); }
+    int minBlockEntityRenderDistance() { return integer("min_block_entity_render_distance", 32, 8, 63); }
+    int blockEntityRenderDistanceStep() { return integer("block_entity_render_distance_step", 8, 1, 32); }
     int minParticleRenderDistance() { return integer("min_particle_render_distance", 24, 8, 63); }
     int particleRenderDistanceStep() { return integer("particle_render_distance_step", 8, 1, 32); }
     int minEntityShadowDistance() { return integer("min_entity_shadow_distance", 24, 8, 63); }
@@ -154,9 +206,10 @@ final class FrameSentryConfig {
     boolean optimizeAmbientOcclusion() { return bool("optimize_ambient_occlusion", true); }
     boolean optimizeEntityShadows() { return bool("optimize_entity_shadows", false); }
     boolean optimizeEntityShadowDistance() { return bool("optimize_entity_shadow_distance", true); }
+    boolean optimizeBlockEntityRenderDistance() { return bool("optimize_block_entity_render_distance", true); }
     boolean optimizeBiomeBlend() { return bool("optimize_biome_blend", true); }
 
-    private boolean bool(String key, boolean fallback) {
+    boolean bool(String key, boolean fallback) {
         String value = values.getProperty(key);
         if (value == null) return fallback;
         if (value.equalsIgnoreCase("true")) return true;
@@ -164,7 +217,7 @@ final class FrameSentryConfig {
         return fallback;
     }
 
-    private int integer(String key, int fallback, int min, int max) {
+    int integer(String key, int fallback, int min, int max) {
         try {
             return Math.max(min, Math.min(max, Integer.parseInt(values.getProperty(key, ""))));
         } catch (NumberFormatException exception) {
@@ -172,7 +225,7 @@ final class FrameSentryConfig {
         }
     }
 
-    private double decimal(String key, double fallback, double min, double max) {
+    double decimal(String key, double fallback, double min, double max) {
         try {
             double value = Double.parseDouble(values.getProperty(key, ""));
             if (!Double.isFinite(value)) return fallback;

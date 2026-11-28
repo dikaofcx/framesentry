@@ -36,6 +36,7 @@ public final class FrameSentryClient implements ClientModInitializer {
     private static int lastTargetFps;
     private static int entityShadowCullDistance;
     private static int entityRenderCullDistance;
+    private static int blockEntityRenderCullDistance;
     private static int particleRenderCullDistance;
 
     @Override
@@ -116,6 +117,7 @@ public final class FrameSentryClient implements ClientModInitializer {
         adaptiveOptions.forEach(AdaptiveOption::begin);
         entityShadowCullDistance = 0;
         entityRenderCullDistance = 0;
+        blockEntityRenderCullDistance = 0;
         particleRenderCullDistance = 0;
         sessionActive = true;
         ticksSinceSample = 0;
@@ -134,6 +136,7 @@ public final class FrameSentryClient implements ClientModInitializer {
         adaptiveOptions = List.of();
         entityShadowCullDistance = 0;
         entityRenderCullDistance = 0;
+        blockEntityRenderCullDistance = 0;
         particleRenderCullDistance = 0;
         sessionActive = false;
         ticksSinceSample = 0;
@@ -149,6 +152,7 @@ public final class FrameSentryClient implements ClientModInitializer {
         }
         changed += reduceEntityShadowDistance();
         changed += reduceEntityRenderDistance();
+        changed += reduceBlockEntityRenderDistance();
         changed += reduceParticleRenderDistance();
         return changed;
     }
@@ -160,6 +164,7 @@ public final class FrameSentryClient implements ClientModInitializer {
         }
         changed += recoverEntityShadowDistance();
         changed += recoverEntityRenderDistance();
+        changed += recoverBlockEntityRenderDistance();
         changed += recoverParticleRenderDistance();
         return changed;
     }
@@ -200,6 +205,24 @@ public final class FrameSentryClient implements ClientModInitializer {
         return 1;
     }
 
+    private static int reduceBlockEntityRenderDistance() {
+        if (!config.optimizeBlockEntityRenderDistance()) return 0;
+        int next = BlockEntityRenderDistancePolicy.reduce(blockEntityRenderCullDistance,
+                config.minBlockEntityRenderDistance(), config.blockEntityRenderDistanceStep());
+        if (next == blockEntityRenderCullDistance) return 0;
+        blockEntityRenderCullDistance = next;
+        return 1;
+    }
+
+    private static int recoverBlockEntityRenderDistance() {
+        if (!config.optimizeBlockEntityRenderDistance()) return 0;
+        int next = BlockEntityRenderDistancePolicy.recover(blockEntityRenderCullDistance,
+                config.blockEntityRenderDistanceStep());
+        if (next == blockEntityRenderCullDistance) return 0;
+        blockEntityRenderCullDistance = next;
+        return 1;
+    }
+
     private static int reduceParticleRenderDistance() {
         if (!config.optimizeParticleRenderDistance()) return 0;
         int next = ParticleRenderDistancePolicy.reduce(particleRenderCullDistance,
@@ -226,8 +249,23 @@ public final class FrameSentryClient implements ClientModInitializer {
         return entityRenderCullDistance;
     }
 
+    public static int blockEntityRenderCullDistance() {
+        return blockEntityRenderCullDistance;
+    }
+
     public static int particleRenderCullDistance() {
         return particleRenderCullDistance;
+    }
+
+    static FrameSentryConfig configurationCopy() {
+        return config == null ? FrameSentryConfig.defaults() : config.copy();
+    }
+
+    static void applyConfiguration(FrameSentryConfig replacement) throws IOException {
+        replacement.save();
+        if (sessionActive) finishSession();
+        config = replacement;
+        LOGGER.info("FrameSentry settings saved and applied.");
     }
 
     private static FpsTargetPolicy.Target currentTarget(MinecraftClient client) {

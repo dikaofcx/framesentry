@@ -6,6 +6,7 @@
   "refmap": "framesentry.refmap.json",
   "client": [
     "EntityRenderDispatcherMixin",
+    "BlockEntityRenderDispatcherMixin",
     "ParticleManagerMixin",
     "ParticlePositionAccessor"
   ],

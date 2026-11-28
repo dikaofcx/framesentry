@@ -1,41 +1,45 @@
-# FrameSentry — Fabric FPS Booster 0.4.1 test build
+# FrameSentry — Fabric FPS Booster 0.4.2 test build
 
-This is an unreleased main-branch test build. The latest stable release and tag remain **v0.4.0**; no release or tag was created for this build.
-
-FrameSentry is an automatic client-side performance tuner for Minecraft Java **1.21.1**. Put the JAR in `mods`; tuning starts when a world opens. It has no chat commands or setup screen.
+This branch contains an unreleased **0.4.2 test build**; it does not create a release or tag. FrameSentry is an automatic client-side performance tuner for Minecraft Java **1.21.1**. Put the JAR in `mods`; tuning starts when a world opens. It has no chat commands.
 
 ## What it changes
 
-When FPS stays below its target, FrameSentry lowers enabled quality controls one step at a time. When FPS recovers, it restores them gradually. Controls cover render/simulation distance, entity distance, particles, clouds, graphics mode, ambient occlusion, entity shadows, and biome blend.
+When FPS stays below its target, FrameSentry lowers enabled vanilla quality controls one step at a time. When FPS recovers, it restores them gradually. Controls cover render and simulation distance, entity distance, particle quality, clouds, graphics mode, ambient occlusion, global entity shadows, and biome blend.
 
 The default optimization target is **500 FPS**. It is a threshold for adaptive tuning, not an FPS cap or a guarantee: actual FPS depends on the device, game scene, mods, shaders, and display settings. FrameSentry never changes the game's FPS cap or VSync.
 
-FrameSentry also skips only the shadow draw pass for distant entities when FPS remains low. The entities themselves still render and keep their normal behavior; nearby shadows remain. The radius starts at 56 blocks, steps down by 8, and stops at the configured minimum (24 blocks by default). After sustained recovery it expands again until vanilla shadow rendering is fully restored. This is separate from Minecraft's global entity-shadow option and does not replace vanilla frustum culling.
+When FPS remains low, extra render-only gates can skip distant mob models, block-entity renderers, particle geometry, and entity shadows. The new block-entity gate starts reducing its radius from the vanilla reference distance, steps down by 8 blocks, and stops at the configured minimum (32 blocks by default). A block entity under the crosshair is kept visible. These gates do not stop entity or block-entity ticking or change their world behavior; they only skip selected render work. On sustained recovery their ranges expand back to vanilla rendering. The actual benefit depends on the scene and has not been benchmarked as a universal FPS gain.
 
-The particle render gate now caches the camera position and squared culling radius once per particle render pass, instead of looking them up and rebuilding the threshold for every particle. Particles outside the active radius still skip geometry generation. This removes repeated per-particle work; the benefit will vary with particle count and has not been measured as a universal FPS gain.
+The particle gate caches the camera position and squared culling radius once per particle render pass rather than rebuilding them for every particle. FrameSentry remembers settings active when a world session begins. A setting changed manually during play becomes its new restore point; leaving the world restores settings still owned by FrameSentry.
 
-FrameSentry remembers settings active when a world session begins. A setting changed manually during play becomes its new restore point. Leaving the world restores settings still owned by FrameSentry.
+## In-game configuration
 
-## Configuration
+Install **Mod Menu 11.0.3** for Minecraft 1.21–1.21.1 to open FrameSentry's settings from the Mods screen. The config screen is split into controller, quality, render-gate, and limit sections. Change values with the controls, then choose **Apply** to save `config/framesentry.properties` and activate the new configuration immediately. **Close** discards edits that were not applied.
 
-On first launch, FrameSentry creates `config/framesentry.properties`. Edit it and restart Minecraft to apply changes. Set `enabled=false` to pause tuning. Each `optimize_*` option can be disabled independently.
+Mod Menu is optional: without it, FrameSentry still loads and tunes automatically using the config file. Edit `config/framesentry.properties` before launch if you do not install Mod Menu. The optional API dependency is not bundled into the FrameSentry JAR and is not a startup requirement.
 
-- `target_fps=500`: default fixed optimization target. Set to `0` to follow the game's active cap, or display refresh rate when VSync is enabled.
+## Configuration file
+
+On first launch, FrameSentry creates `config/framesentry.properties`. Set `enabled=false` to pause tuning. Each `optimize_*` option can be disabled independently. The in-game screen exposes runtime tuning controls, optimization toggles, minimum quality levels, and render-gate distances/steps.
+
+- `target_fps=500`: default fixed optimization target. Set `0` to follow the game's active cap, or display refresh rate when VSync is enabled.
 - `auto_headroom_percent=0`: margin below the cap when `target_fps=0`.
 - `sample_ticks`, `low_fps_samples`, `recovery_samples`: tune response and recovery speed.
-- `optimize_entity_shadow_distance=true`: enable the internal distant-shadow render gate.
-- `optimize_entity_shadows=false`: leave Minecraft's global shadow toggle untouched; setting this to `true` opts into the older all-shadow reduction.
-- `min_entity_shadow_distance=24`: lowest shadow culling radius in blocks (8–63).
-- `entity_shadow_distance_step=8`: radius change on each adaptive step (1–32).
-- `min_render_distance`, `min_simulation_distance`, `min_entity_distance`, `entity_distance_step`, `min_biome_blend`: choose quality floors and adjustment size.
+- `optimize_block_entity_render_distance=true`: enable distant block-entity render culling while FPS is low.
+- `min_block_entity_render_distance=32`, `block_entity_render_distance_step=8`: configure that gate's minimum radius and per-step change.
+- `optimize_entity_shadow_distance=true`: enable the distant entity-shadow render gate.
+- `optimize_entity_shadows=false`: leave Minecraft's global shadow toggle untouched; set `true` to opt into reducing all entity shadows.
+- `min_entity_shadow_distance=24`, `entity_shadow_distance_step=8`: configure the entity-shadow gate.
+- `min_render_distance`, `min_simulation_distance`, `min_entity_distance`, `entity_distance_step`, `min_biome_blend`: choose vanilla quality floors and adjustment size.
+- `min_entity_render_distance`, `entity_render_distance_step`, `min_particle_render_distance`, `particle_render_distance_step`: configure the mob and particle render gates.
 
-On launch, an existing config with `target_fps=0` is migrated to the new default of `500`; any explicitly configured positive target is preserved. After migration, you can still set `target_fps=0` manually to follow the game's active cap or VSync refresh rate.
+On launch, an existing config with `target_fps=0` is migrated to the default of `500`; any explicitly configured positive target is preserved. After migration, you can still set `target_fps=0` manually to follow the active cap or VSync refresh rate.
 
 ## Install and test this build
 
-1. Install Fabric Loader and a compatible Fabric API for Minecraft **1.21.1**.
-2. Download `framesentry-0.4.1.jar` from the successful **Build and test** GitHub Actions run's artifact, then put it in the instance's `mods` folder.
-3. Launch the Fabric profile. FrameSentry activates automatically in a world.
+1. Install Fabric Loader and a compatible Fabric API for Minecraft **1.21.1**. Mod Menu 11.0.3 is optional and only needed for the in-game settings button.
+2. Download `framesentry-0.4.2.jar` from the successful **Build and test** GitHub Actions run's artifact, then put it in the instance's `mods` folder.
+3. Launch the Fabric profile. FrameSentry activates automatically when you enter a world.
 
 Requirements: Minecraft Java 1.21.1, Java 21+, Fabric Loader 0.16+, and Fabric API. The mod is pure Java and contains no OS-specific native binaries.
 
@@ -46,7 +50,7 @@ Requirements: Minecraft Java 1.21.1, Java 21+, Fabric Loader 0.16+, and Fabric A
 ./gradlew test
 ```
 
-The installable JAR is written to `build/libs/framesentry-0.4.1.jar`.
+The installable JAR is written to `build/libs/framesentry-0.4.2.jar`.
 
 ## License
 
@@ -54,43 +58,47 @@ FrameSentry is distributed under the MIT License. See [LICENSE](LICENSE).
 
 ---
 
-# FrameSentry — FPS Booster Fabric 0.4.1 (build test)
+# FrameSentry — FPS Booster Fabric 0.4.2 (build test)
 
-Ini build test dari branch utama yang belum dirilis. Rilis stabil dan tag terbaru tetap **v0.4.0**; build ini tidak membuat rilis atau tag baru.
-
-FrameSentry adalah tuner performa otomatis di sisi client untuk Minecraft Java **1.21.1**. Taruh JAR di folder `mods`; tuning mulai otomatis saat masuk dunia. Tidak ada chat command atau layar setup.
+Branch ini berisi **build test 0.4.2 yang belum dirilis**; tidak ada release atau tag baru yang dibuat. FrameSentry adalah tuner performa otomatis di sisi client untuk Minecraft Java **1.21.1**. Taruh JAR di folder `mods`; tuning mulai otomatis saat masuk dunia. Tidak ada chat command.
 
 ## Yang dilakukan
 
-Kalau FPS terus di bawah target, FrameSentry menurunkan opsi kualitas yang aktif satu tingkat demi satu tingkat. Saat FPS pulih, pengaturan dikembalikan bertahap. Kontrolnya mencakup jarak render/simulasi, jarak entity, partikel, awan, mode grafis, ambient occlusion, shadow entity, dan biome blend.
+Kalau FPS terus di bawah target, FrameSentry menurunkan opsi kualitas vanilla yang aktif satu tingkat demi satu tingkat. Saat FPS pulih, pengaturan dikembalikan bertahap. Kontrolnya mencakup jarak render dan simulasi, jarak entity, kualitas partikel, awan, mode grafis, ambient occlusion, shadow entity global, dan biome blend.
 
 Target optimasi default-nya **500 FPS**. Ini ambang untuk tuning adaptif, bukan pembatas FPS atau jaminan hasil: FPS nyata tergantung perangkat, kondisi dunia, mod lain, shader, dan setting layar. FrameSentry tidak mengubah cap FPS atau VSync game.
 
-Saat FPS rendah terus-menerus, FrameSentry juga melewati hanya proses gambar shadow untuk entity yang jauh. Entity-nya tetap dirender dan perilaku normalnya tidak berubah; shadow dekat tetap ada. Radius mulai dari 56 blok, turun per 8 blok, dan berhenti di batas konfigurasi (default 24 blok). Setelah FPS pulih cukup lama, radius naik lagi sampai rendering shadow vanilla kembali sepenuhnya. Ini terpisah dari opsi global entity shadow Minecraft dan tidak menggantikan frustum culling bawaan.
+Saat FPS rendah terus-menerus, gate render tambahan dapat melewati gambar model mob jauh, renderer block entity, geometri partikel, dan shadow entity. Gate block entity baru mengecilkan radius dari acuan vanilla, turun per 8 blok, dan berhenti di batas konfigurasi (default 32 blok). Block entity yang sedang ditarget tetap dirender. Gate ini tidak menghentikan tick entity/block entity atau mengubah perilaku dunia; yang dilewati hanya sebagian kerja render. Setelah FPS pulih cukup lama, jaraknya naik lagi sampai rendering vanilla kembali. Dampak FPS sebenarnya tergantung adegan dan belum diukur sebagai kenaikan universal.
 
-Gate render partikel kini menyimpan posisi kamera dan radius culling kuadrat sekali per proses render partikel, bukan mengambilnya dan menghitung ambang ulang untuk setiap partikel. Partikel di luar radius aktif tetap dilewatkan dari pembuatan geometri. Ini mengurangi kerja berulang di hot path; manfaatnya bergantung pada jumlah partikel dan belum diukur sebagai kenaikan FPS universal.
+Gate partikel menyimpan posisi kamera dan radius culling kuadrat sekali per proses render partikel, bukan menghitung ulang untuk setiap partikel. FrameSentry mengingat setting saat sesi dunia dimulai. Kalau setting diubah manual saat bermain, nilai baru jadi acuan pemulihan; saat keluar dunia, opsi yang masih dikendalikan FrameSentry dikembalikan.
 
-FrameSentry menyimpan setting saat sesi dunia dimulai. Kalau setting diubah manual saat bermain, nilai baru jadi acuan pemulihan. Saat keluar dunia, FrameSentry mengembalikan opsi yang masih dikendalikannya.
+## Pengaturan di dalam game
 
-## Konfigurasi
+Pasang **Mod Menu 11.0.3** untuk Minecraft 1.21–1.21.1 agar bisa membuka pengaturan FrameSentry dari layar Mods. Layar konfigurasi dibagi ke bagian controller, quality, render gate, dan batas. Ubah nilai lewat kontrolnya, lalu pilih **Terapkan** untuk menyimpan ke `config/framesentry.properties` dan langsung mengaktifkan konfigurasi baru. Tombol **Tutup** membuang perubahan yang belum diterapkan.
 
-Pada peluncuran pertama, FrameSentry membuat `config/framesentry.properties`. Edit file lalu restart Minecraft untuk menerapkan perubahan. Isi `enabled=false` untuk menjeda tuning. Setiap opsi `optimize_*` bisa dimatikan sendiri.
+Mod Menu opsional: tanpa Mod Menu, FrameSentry tetap aktif otomatis memakai file konfigurasi. Kalau tidak memasang Mod Menu, edit `config/framesentry.properties` sebelum meluncurkan game. API Mod Menu tidak ikut dibundel ke JAR FrameSentry dan bukan syarat startup.
 
-- `target_fps=500`: target optimasi tetap yang baru. Isi `0` untuk mengikuti cap FPS game, atau refresh rate layar saat VSync menyala.
+## File konfigurasi
+
+Saat pertama kali diluncurkan, FrameSentry membuat `config/framesentry.properties`. Isi `enabled=false` untuk menjeda tuning. Setiap opsi `optimize_*` bisa dimatikan sendiri. Layar dalam game menyediakan kontrol tuning runtime, toggle optimasi, batas kualitas minimum, serta jarak/langkah render gate.
+
+- `target_fps=500`: target optimasi tetap. Isi `0` untuk mengikuti cap FPS game atau refresh rate layar saat VSync menyala.
 - `auto_headroom_percent=0`: jarak aman di bawah cap saat `target_fps=0`.
 - `sample_ticks`, `low_fps_samples`, `recovery_samples`: atur kecepatan respons dan pemulihan.
+- `optimize_block_entity_render_distance=true`: aktifkan culling render block entity jauh saat FPS rendah.
+- `min_block_entity_render_distance=32`, `block_entity_render_distance_step=8`: atur radius minimum dan besar langkah gate tersebut.
 - `optimize_entity_shadow_distance=true`: aktifkan gate render shadow entity jauh.
-- `optimize_entity_shadows=false`: biarkan toggle shadow global Minecraft tetap seperti semula; isi `true` untuk memilih pengurangan semua shadow seperti mode lama.
-- `min_entity_shadow_distance=24`: radius culling shadow terendah dalam blok (8–63).
-- `entity_shadow_distance_step=8`: perubahan radius tiap langkah adaptif (1–32).
-- `min_render_distance`, `min_simulation_distance`, `min_entity_distance`, `entity_distance_step`, `min_biome_blend`: atur batas kualitas dan besar langkah.
+- `optimize_entity_shadows=false`: biarkan toggle shadow global Minecraft tetap seperti semula; isi `true` jika ingin mengurangi semua shadow entity.
+- `min_entity_shadow_distance=24`, `entity_shadow_distance_step=8`: atur gate shadow entity.
+- `min_render_distance`, `min_simulation_distance`, `min_entity_distance`, `entity_distance_step`, `min_biome_blend`: atur batas kualitas vanilla dan besar langkah.
+- `min_entity_render_distance`, `entity_render_distance_step`, `min_particle_render_distance`, `particle_render_distance_step`: atur gate render mob dan partikel.
 
-Saat diluncurkan, config lama dengan `target_fps=0` otomatis dimigrasikan ke default baru `500`; target positif yang diatur sendiri tetap dipertahankan. Setelah migrasi, kamu tetap bisa mengatur `target_fps=0` secara manual untuk mengikuti cap game atau refresh rate VSync.
+Saat diluncurkan, config lama dengan `target_fps=0` otomatis dimigrasikan ke default `500`; target positif yang diatur sendiri tetap dipertahankan. Setelah migrasi, kamu tetap bisa mengatur `target_fps=0` manual untuk mengikuti cap game atau refresh rate VSync.
 
 ## Instalasi dan tes build ini
 
-1. Pasang Fabric Loader dan Fabric API yang cocok untuk Minecraft **1.21.1**.
-2. Unduh `framesentry-0.4.1.jar` dari artifact pada run GitHub Actions **Build and test** yang berhasil, lalu salin ke folder `mods` instance.
+1. Pasang Fabric Loader dan Fabric API yang cocok untuk Minecraft **1.21.1**. Mod Menu 11.0.3 opsional dan hanya diperlukan untuk membuka tombol pengaturan di game.
+2. Unduh `framesentry-0.4.2.jar` dari artifact pada run GitHub Actions **Build and test** yang berhasil, lalu salin ke folder `mods` instance.
 3. Jalankan profil Fabric. FrameSentry aktif otomatis saat masuk dunia.
 
 Syarat: Minecraft Java 1.21.1, Java 21+, Fabric Loader 0.16+, dan Fabric API. Mod ini Java murni tanpa binary khusus OS.
@@ -102,7 +110,7 @@ Syarat: Minecraft Java 1.21.1, Java 21+, Fabric Loader 0.16+, dan Fabric API. Mo
 ./gradlew test
 ```
 
-JAR install tersedia di `build/libs/framesentry-0.4.1.jar`.
+JAR install tersedia di `build/libs/framesentry-0.4.2.jar`.
 
 ## Lisensi
 

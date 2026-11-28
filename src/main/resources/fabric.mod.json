@@ -3,13 +3,16 @@
   "id": "framesentry",
   "version": "${version}",
   "name": "FrameSentry",
-  "description": "Automatic client-side FPS booster that tunes Minecraft performance settings.",
+  "description": "Automatic client-side FPS optimizer with adaptive performance controls.",
   "authors": ["Dika"],
   "license": "MIT",
   "environment": "client",
   "entrypoints": {
     "client": [
       "com.dika.framesentry.FrameSentryClient"
+    ],
+    "modmenu": [
+      "com.dika.framesentry.FrameSentryModMenu"
     ]
   },
   "mixins": [
@@ -20,5 +23,8 @@
     "minecraft": "~1.21.1",
     "java": ">=21",
     "fabric-api": "*"
+  },
+  "suggests": {
+    "modmenu": "*"
   }
 }
