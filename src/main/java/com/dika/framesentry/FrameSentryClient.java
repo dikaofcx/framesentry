@@ -1,71 +1,215 @@
 package com.dika.framesentry;
 
-import com.dika.framesentry.nativebridge.NativeBridge;
+import java.io.IOException;
+import java.util.List;
+import java.util.function.IntUnaryOperator;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.option.CloudRenderMode;
+import net.minecraft.client.option.GraphicsMode;
+import net.minecraft.client.option.ParticlesMode;
+import net.minecraft.client.option.SimpleOption;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public final class FrameSentryClient implements ClientModInitializer {
     private static final Logger LOGGER = LoggerFactory.getLogger("framesentry");
-    private static final int MIN_RENDER_DISTANCE = 4;
-    private static final int LOW_FPS = 45;
-    private static final int RECOVERY_FPS = 58;
-    private static final int SAMPLE_TICKS = 40;
+    private static final CloudRenderMode[] CLOUD_LEVELS = {
+            CloudRenderMode.OFF, CloudRenderMode.FAST, CloudRenderMode.FANCY
+    };
+    private static final ParticlesMode[] PARTICLE_LEVELS = {
+            ParticlesMode.MINIMAL, ParticlesMode.DECREASED, ParticlesMode.ALL
+    };
+    private static final GraphicsMode[] GRAPHICS_LEVELS = {
+            GraphicsMode.FAST, GraphicsMode.FANCY, GraphicsMode.FABULOUS
+    };
 
-    private static boolean enabled = true;
-    private static int originalRenderDistance = -1;
-    private static int lastAppliedRenderDistance = -1;
+    private static FrameSentryConfig config;
+    private static List<AdaptiveOption<?>> adaptiveOptions = List.of();
+    private static boolean sessionActive;
     private static int ticksSinceSample;
+    private static int lowFpsSamples;
+    private static int recoverySamples;
+    private static int lastFps;
+    private static int lastTargetFps;
 
     @Override
     public void onInitializeClient() {
+        loadConfig();
         ClientTickEvents.END_CLIENT_TICK.register(FrameSentryClient::onClientTick);
-        ClientLifecycleEvents.CLIENT_STOPPING.register(FrameSentryClient::restoreOriginalRenderDistance);
-        LOGGER.info("FrameSentry is active automatically. Rust JNI available: {}", NativeBridge.isNativeAvailable());
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> finishSession());
+        LOGGER.info("FrameSentry FPS Booster loaded and will activate automatically in a world.");
     }
 
     private static void onClientTick(MinecraftClient client) {
-        if (!enabled) {
+        if (client.world == null || config == null || !config.enabled()) {
+            finishSession();
             return;
         }
-        if (originalRenderDistance < 0) {
-            originalRenderDistance = client.options.getViewDistance().getValue();
-            lastAppliedRenderDistance = originalRenderDistance;
-            LOGGER.info("FrameSentry active; initial render distance: {} chunks.", originalRenderDistance);
+        if (!sessionActive) {
+            beginSession(client);
         }
-        if (client.world == null || ++ticksSinceSample < SAMPLE_TICKS) {
+        if (++ticksSinceSample < config.sampleTicks()) {
             return;
         }
         ticksSinceSample = 0;
 
-        int current = client.options.getViewDistance().getValue();
-        if (current != lastAppliedRenderDistance) {
-            // Respect an in-game manual change as the new ceiling and restore point.
-            originalRenderDistance = current;
-            lastAppliedRenderDistance = current;
+        int fps = client.getCurrentFps();
+        FpsTargetPolicy.Target target = currentTarget(client);
+        lastFps = fps;
+        lastTargetFps = target.targetFps();
+        if (!target.isAvailable() || fps <= 0) {
+            lowFpsSamples = 0;
+            recoverySamples = 0;
+            return;
         }
 
-        int next = NativeBridge.nextDistance(
-                current,
-                MIN_RENDER_DISTANCE,
-                originalRenderDistance,
-                client.getCurrentFps(),
-                LOW_FPS,
-                RECOVERY_FPS
-        );
-        if (next != current) {
-            client.options.getViewDistance().setValue(next);
-            lastAppliedRenderDistance = next;
+        adaptiveOptions.forEach(AdaptiveOption::observeManualChange);
+        if (fps < target.targetFps()) {
+            lowFpsSamples++;
+            recoverySamples = 0;
+            if (lowFpsSamples >= config.lowFpsSamples()) {
+                int changed = reduceEnabledOptions();
+                lowFpsSamples = 0;
+                if (changed > 0) {
+                    LOGGER.info("FPS below target ({} < {}); lowered {} enabled performance settings.",
+                            fps, target.targetFps(), changed);
+                }
+            }
+            return;
+        }
+
+        lowFpsSamples = 0;
+        if (fps >= target.recoveryFps()) {
+            recoverySamples++;
+            if (recoverySamples >= config.recoverySamples()) {
+                int changed = recoverEnabledOptions();
+                recoverySamples = 0;
+                if (changed > 0) {
+                    LOGGER.info("FPS recovered ({}); restored {} enabled performance settings by one step.",
+                            fps, changed);
+                }
+            }
+        } else {
+            recoverySamples = 0;
         }
     }
 
-    private static void restoreOriginalRenderDistance(MinecraftClient client) {
-        if (originalRenderDistance >= 0 && lastAppliedRenderDistance >= 0
-                && client.options.getViewDistance().getValue() == lastAppliedRenderDistance) {
-            client.options.getViewDistance().setValue(originalRenderDistance);
+    private static void beginSession(MinecraftClient client) {
+        var options = client.options;
+        adaptiveOptions = List.of(
+                integerOption(options.getViewDistance(), config.optimizeRenderDistance(), config.minRenderDistance()),
+                integerOption(options.getSimulationDistance(), config.optimizeSimulationDistance(), config.minSimulationDistance()),
+                entityDistanceOption(options.getEntityDistanceScaling(), config.optimizeEntityDistance()),
+                enumOption(options.getParticles(), config.optimizeParticles(), PARTICLE_LEVELS),
+                enumOption(options.getCloudRenderMode(), config.optimizeClouds(), CLOUD_LEVELS),
+                enumOption(options.getGraphicsMode(), config.optimizeGraphics(), GRAPHICS_LEVELS),
+                booleanOption(options.getAo(), config.optimizeAmbientOcclusion()),
+                booleanOption(options.getEntityShadows(), config.optimizeEntityShadows()),
+                integerOption(options.getBiomeBlendRadius(), config.optimizeBiomeBlend(), config.minBiomeBlend())
+        );
+        adaptiveOptions.forEach(AdaptiveOption::begin);
+        sessionActive = true;
+        ticksSinceSample = 0;
+        lowFpsSamples = 0;
+        recoverySamples = 0;
+        LOGGER.info("Automatic FPS tuning started for this world.");
+    }
+
+    private static void finishSession() {
+        if (!sessionActive) return;
+        int restored = 0;
+        for (AdaptiveOption<?> option : adaptiveOptions) {
+            if (option.restoreBaseline()) restored++;
+        }
+        LOGGER.info("Automatic FPS tuning stopped; restored {} unchanged settings.", restored);
+        adaptiveOptions = List.of();
+        sessionActive = false;
+        ticksSinceSample = 0;
+        lowFpsSamples = 0;
+        recoverySamples = 0;
+        lastTargetFps = 0;
+    }
+
+    private static int reduceEnabledOptions() {
+        int changed = 0;
+        for (AdaptiveOption<?> option : adaptiveOptions) {
+            if (option.reduceQuality()) changed++;
+        }
+        return changed;
+    }
+
+    private static int recoverEnabledOptions() {
+        int changed = 0;
+        for (AdaptiveOption<?> option : adaptiveOptions) {
+            if (option.recoverQuality()) changed++;
+        }
+        return changed;
+    }
+
+    private static FpsTargetPolicy.Target currentTarget(MinecraftClient client) {
+        int refreshRate = client.getWindow().getRefreshRate();
+        return FpsTargetPolicy.resolve(
+                config.targetFps(),
+                client.options.getEnableVsync().getValue(),
+                refreshRate,
+                client.options.getMaxFps().getValue(),
+                config.autoHeadroomPercent()
+        );
+    }
+
+    private static AdaptiveOption<Integer> integerOption(SimpleOption<Integer> option, boolean enabled, int minimum) {
+        return new AdaptiveOption<>(option, enabled,
+                (current, baseline) -> QualityStepPolicy.reduceInteger(current, minimum),
+                QualityStepPolicy::recoverInteger);
+    }
+
+    private static AdaptiveOption<Double> entityDistanceOption(SimpleOption<Double> option, boolean enabled) {
+        double minimum = config.minEntityDistance();
+        double step = config.entityDistanceStep();
+        return new AdaptiveOption<>(option, enabled,
+                (current, baseline) -> QualityStepPolicy.reduceDecimal(current, minimum, step),
+                (current, baseline) -> QualityStepPolicy.recoverDecimal(current, baseline, step));
+    }
+
+    private static AdaptiveOption<Boolean> booleanOption(SimpleOption<Boolean> option, boolean enabled) {
+        return new AdaptiveOption<>(option, enabled,
+                (current, baseline) -> false,
+                (current, baseline) -> baseline);
+    }
+
+    private static <T> AdaptiveOption<T> enumOption(SimpleOption<T> option, boolean enabled, T[] lowToHigh) {
+        return new AdaptiveOption<>(option, enabled,
+                (current, baseline) -> atLevel(current, lowToHigh, QualityStepPolicy::reduceLevel),
+                (current, baseline) -> {
+                    int currentLevel = levelOf(current, lowToHigh);
+                    int baselineLevel = levelOf(baseline, lowToHigh);
+                    int nextLevel = QualityStepPolicy.recoverLevel(currentLevel, baselineLevel);
+                    return currentLevel >= 0 && nextLevel < lowToHigh.length ? lowToHigh[nextLevel] : current;
+                });
+    }
+
+    private static <T> T atLevel(T value, T[] levels, IntUnaryOperator step) {
+        int level = levelOf(value, levels);
+        int next = level < 0 ? level : step.applyAsInt(level);
+        return level < 0 || next < 0 || next >= levels.length ? value : levels[next];
+    }
+
+    private static <T> int levelOf(T value, T[] levels) {
+        for (int i = 0; i < levels.length; i++) {
+            if (levels[i] == value) return i;
+        }
+        return -1;
+    }
+
+    private static void loadConfig() {
+        try {
+            config = FrameSentryConfig.load();
+        } catch (IOException exception) {
+            if (config == null) config = FrameSentryConfig.defaults();
+            LOGGER.error("Could not load FrameSentry config; using safe defaults.", exception);
         }
     }
 }

@@ -3,7 +3,7 @@
   "id": "framesentry",
   "version": "${version}",
   "name": "FrameSentry",
-  "description": "Automatically adapts client-side render distance to low or recovering FPS.",
+  "description": "Automatic client-side FPS booster that tunes Minecraft performance settings.",
   "authors": ["Dika"],
   "license": "MIT",
   "environment": "client",

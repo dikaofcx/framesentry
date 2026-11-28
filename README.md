@@ -1,51 +1,48 @@
-# FrameSentry
+# FrameSentry — Fabric FPS Booster
 
-FrameSentry is a client-side Fabric mod for Minecraft Java 1.21.1. It automatically adjusts render distance when the game's frame rate is low, then gradually restores it when performance recovers. It does not replace the renderer or guarantee higher FPS: reducing render distance can help when rendering the visible world is a bottleneck, but results depend on hardware, shaders, other mods, and the scene.
+FrameSentry is an **automatic FPS booster** for Minecraft Java **1.21.1**. Install the JAR in `mods` and launch the Fabric profile: it starts tuning automatically when a world is open. It monitors the active FPS target and adjusts real Minecraft performance options together, one step at a time, to reduce rendering and simulation work.
 
-## What it does
+## Performance features
 
-- Activates automatically when the Fabric client starts; there are no chat commands or extra setup screens.
-- Samples the current FPS every 40 client ticks. Below **45 FPS**, it lowers render distance by **2 chunks** per sample. At **58 FPS or higher**, it restores **1 chunk** per sample.
-- Never lowers render distance below **4 chunks**. The initial render distance is the recovery ceiling. A manual change made in-game becomes the new ceiling when detected.
-- Restores the initial distance on shutdown if FrameSentry still owns the current value.
-- Runs on the client only; it does not change server settings or world data.
+When FPS stays below its target for the configured number of samples, FrameSentry lowers every enabled option by one step. It repeats this as needed, then restores options gradually after FPS returns to target:
 
-The controller is reactive and changes settings in discrete steps. It may not help when the bottleneck is unrelated to render distance.
+- Render distance and simulation distance
+- Entity render distance
+- Particle amount and cloud quality
+- Graphics mode and ambient occlusion
+- Entity shadows and biome blend radius
+
+At default settings, the target follows the Minecraft frame cap, or the display refresh rate when VSync is on; the default headroom is zero, so it aims for the full cap. A fixed target and a headroom margin are configurable. FrameSentry never changes the FPS cap or VSync itself.
+
+It remembers the values active when a world session begins. A setting changed manually during play becomes its new restore point. Leaving the world restores settings still owned by FrameSentry. The mod has no chat commands and requires no setup screen.
+
+## Configuration
+
+On first launch, FrameSentry creates `config/framesentry.properties`. Edit the file and restart Minecraft to apply changes. Set `enabled=false` to pause automatic tuning. Each `optimize_*` setting can be turned off independently; for example, set `optimize_simulation_distance=false` if the mod should not adjust simulation distance.
+
+Important settings:
+
+- `target_fps=0`: follow the game's cap/display refresh; use a positive number for a fixed target.
+- `auto_headroom_percent=0`: leave a margin below the automatic target when desired.
+- `sample_ticks`, `low_fps_samples`, `recovery_samples`: tune how quickly the mod reacts.
+- `min_render_distance`, `min_simulation_distance`, `min_entity_distance`, `entity_distance_step`, `min_biome_blend`: choose quality floors and adjustment size.
 
 ## Install
 
-1. Install Fabric Loader for Minecraft **1.21.1** and a compatible Fabric API.
-2. Put the `FrameSentry-0.2.0.jar` release asset in the instance's `mods` folder.
-3. Launch the Fabric profile. FrameSentry starts automatically.
+1. Install Fabric Loader and a compatible Fabric API for Minecraft **1.21.1**.
+2. Put `framesentry-0.3.0.jar` in the instance's `mods` folder.
+3. Launch the Fabric profile. The booster activates automatically in a world and creates its config file.
 
-Requirements: Minecraft Java 1.21.1, Java 21+, Fabric Loader 0.16+, and Fabric API.
-
-## Native helper and fallback
-
-The release JAR includes the optional Rust JNI helper for **Linux x86_64**. On Windows, macOS, or an unsupported platform/architecture, the same distance policy runs through the Java fallback. Rust is only needed to build the native helper; it is not a runtime dependency for the fallback.
+Requirements: Minecraft Java 1.21.1, Java 21+, Fabric Loader 0.16+, and Fabric API. The mod is pure Java, with no OS-specific native binaries, so it follows the platforms supported by the Minecraft/Fabric Java runtime.
 
 ## Build and test
 
-Build with JDK 21+:
-
 ```sh
-./gradlew build
-```
-
-Skip the optional native helper and build a Java-fallback JAR:
-
-```sh
-./gradlew build -PskipRust
-```
-
-Run the Java policy tests and Rust JNI helper tests:
-
-```sh
+./gradlew clean build
 ./gradlew test
-cargo test --manifest-path rust/Cargo.toml
 ```
 
-The installable JAR is written to `build/libs/framesentry-0.2.0.jar`.
+The installable JAR is written to `build/libs/framesentry-0.3.0.jar`.
 
 ## License
 
@@ -53,20 +50,52 @@ FrameSentry is distributed under the MIT License. See [LICENSE](LICENSE).
 
 ---
 
-# FrameSentry (Bahasa Indonesia)
+# FrameSentry — FPS Booster Fabric
 
-FrameSentry adalah mod Fabric sisi-klien untuk Minecraft Java 1.21.1. Mod ini menyesuaikan jarak render secara otomatis saat FPS rendah, lalu memulihkannya bertahap ketika performa membaik. Mod ini bukan pengganti renderer dan **tidak menjamin FPS akan naik**: pengurangan jarak render bisa membantu jika beban render dunia menjadi hambatan, tetapi hasilnya bergantung pada perangkat, shader, mod lain, dan kondisi permainan.
+FrameSentry adalah **FPS booster otomatis** untuk Minecraft Java **1.21.1**. Taruh JAR di folder `mods`, jalankan profil Fabric, dan mod langsung aktif saat masuk dunia. Mod memantau target FPS lalu menyesuaikan opsi performa Minecraft sungguhan secara bersamaan dan bertahap untuk mengurangi beban render serta simulasi.
 
-- Aktif otomatis saat klien Fabric dijalankan; tidak ada command chat atau layar pengaturan tambahan.
-- FPS diperiksa setiap 40 tick klien. Di bawah **45 FPS**, jarak render turun **2 chunk** per sampel. Pada **58 FPS atau lebih**, jarak pulih **1 chunk** per sampel.
-- Jarak render minimum **4 chunk**. Jarak awal menjadi batas pemulihan; perubahan manual saat bermain menjadi batas baru setelah terdeteksi.
-- Jarak awal dipulihkan saat game ditutup jika nilainya masih dikendalikan FrameSentry.
-- Hanya berjalan di sisi klien; tidak mengubah pengaturan server atau data dunia.
+## Fitur peningkatan FPS
+
+Kalau FPS terus di bawah target selama jumlah sampel yang ditentukan, FrameSentry menurunkan setiap opsi aktif satu tingkat. Proses berulang sesuai kebutuhan, lalu opsi dipulihkan bertahap saat FPS kembali ke target:
+
+- Jarak render dan jarak simulasi
+- Jarak render entity
+- Jumlah partikel dan kualitas awan
+- Mode grafis dan ambient occlusion
+- Bayangan entity dan radius blend biome
+
+Secara default target mengikuti cap FPS Minecraft, atau refresh rate layar saat VSync aktif. Headroom default nol, jadi targetnya cap penuh. Target tetap dan jarak aman bisa diatur. FrameSentry tidak mengubah cap FPS atau VSync.
+
+Nilai yang aktif saat sesi dunia dimulai disimpan sebagai acuan. Kalau pemain mengubah setting manual, nilai baru menjadi acuan pemulihan. Saat keluar dunia, mod mengembalikan opsi yang masih dikendalikannya. Tidak ada command chat atau layar setup.
+
+## Konfigurasi
+
+Pada peluncuran pertama, FrameSentry membuat `config/framesentry.properties`. Edit file lalu restart Minecraft untuk menerapkan perubahan. Isi `enabled=false` untuk mematikan tuning otomatis. Setiap opsi `optimize_*` bisa dinonaktifkan sendiri; misalnya set `optimize_simulation_distance=false` kalau jarak simulasi tidak boleh diubah.
+
+Pengaturan utama:
+
+- `target_fps=0`: ikuti cap game/refresh rate; isi angka positif untuk target tetap.
+- `auto_headroom_percent=0`: beri jarak aman di bawah target otomatis jika diinginkan.
+- `sample_ticks`, `low_fps_samples`, `recovery_samples`: atur kecepatan respons mod.
+- `min_render_distance`, `min_simulation_distance`, `min_entity_distance`, `entity_distance_step`, `min_biome_blend`: atur batas kualitas dan besar langkah.
 
 ## Instalasi
 
-Pasang Fabric Loader untuk Minecraft **1.21.1** dan Fabric API yang sesuai, lalu salin file rilis `FrameSentry-0.2.0.jar` ke folder `mods` dan jalankan profil Fabric. FrameSentry langsung aktif.
+1. Pasang Fabric Loader dan Fabric API yang cocok untuk Minecraft **1.21.1**.
+2. Salin `framesentry-0.3.0.jar` ke folder `mods` instance.
+3. Jalankan profil Fabric. Booster otomatis aktif saat masuk dunia dan membuat file config.
 
-## Native dan build
+Syarat: Minecraft Java 1.21.1, Java 21+, Fabric Loader 0.16+, dan Fabric API. Mod ini Java murni tanpa binary khusus OS, mengikuti platform yang didukung runtime Java Minecraft/Fabric.
 
-JAR rilis menyertakan helper Rust JNI opsional untuk **Linux x86_64**. Di Windows, macOS, atau platform/arsitektur yang tidak didukung, algoritma yang sama berjalan lewat fallback Java. JDK 21+ diperlukan untuk build; Rust/Cargo hanya diperlukan untuk helper native. Instruksi build dan tes ada di bagian bahasa Inggris di atas.
+## Build dan tes
+
+```sh
+./gradlew clean build
+./gradlew test
+```
+
+JAR install tersedia di `build/libs/framesentry-0.3.0.jar`.
+
+## Lisensi
+
+FrameSentry dibagikan dengan lisensi MIT. Lihat [LICENSE](LICENSE).

@@ -1,6 +1,5 @@
 .gradle/
 build/
 run/
-rust/target/
 .idea/
 .vscode/
