@@ -3,9 +3,15 @@
   "id": "framesentry",
   "version": "${version}",
   "name": "FrameSentry",
-  "description": "Automatic client-side FPS optimizer with adaptive performance controls.",
+  "description": "Automatically adjusts client-side Minecraft settings and render distances; configure in-game with optional Mod Menu.",
+  "icon": "assets/framesentry/icon.png",
   "authors": ["Dika"],
   "license": "MIT",
+  "contact": {
+    "homepage": "https://github.com/dikaofcx/framesentry",
+    "sources": "https://github.com/dikaofcx/framesentry",
+    "issues": "https://github.com/dikaofcx/framesentry/issues"
+  },
   "environment": "client",
   "entrypoints": {
     "client": [
