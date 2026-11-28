@@ -14,15 +14,29 @@ class FpsTargetPolicyTest {
     }
 
     @Test
-    void automaticTargetFollowsRefreshRateWhenVsyncIsOn() {
+    void automaticTargetUsesTheLowerRuntimeLimitWhenVsyncIsOn() {
+        assertEquals(new FpsTargetPolicy.Target(120, 120),
+                FpsTargetPolicy.resolve(0, true, 144, 120, 0));
+    }
+
+    @Test
+    void automaticTargetFollowsGameCapWhenVsyncIsOff() {
+        assertEquals(new FpsTargetPolicy.Target(228, 240),
+                FpsTargetPolicy.resolve(0, false, 144, 240, 5));
+    }
+
+    @Test
+    void unlimitedGameCapFallsBackToDetectedDisplayRefreshRate() {
+        assertEquals(new FpsTargetPolicy.Target(144, 144),
+                FpsTargetPolicy.resolve(0, false, 144, 260, 0));
         assertEquals(new FpsTargetPolicy.Target(136, 144),
                 FpsTargetPolicy.resolve(0, true, 144, 260, 5));
     }
 
     @Test
-    void automaticTargetFollowsGameCapWhenVsyncIsOff() {
-        assertEquals(new FpsTargetPolicy.Target(247, 260),
-                FpsTargetPolicy.resolve(0, false, 144, 260, 5));
+    void finiteGameCapCanBeUsedWhenDisplayRefreshIsUnavailable() {
+        assertEquals(new FpsTargetPolicy.Target(120, 120),
+                FpsTargetPolicy.resolve(0, true, 0, 120, 0));
     }
 
     @Test

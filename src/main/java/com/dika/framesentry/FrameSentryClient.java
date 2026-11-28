@@ -1,11 +1,14 @@
 package com.dika.framesentry;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.function.IntUnaryOperator;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.CloudRenderMode;
 import net.minecraft.client.option.GraphicsMode;
@@ -103,8 +106,15 @@ public final class FrameSentryClient implements ClientModInitializer {
 
     private static void beginSession(MinecraftClient client) {
         var options = client.options;
+        boolean optimizeRenderDistance = config.optimizeRenderDistance();
+        if (optimizeRenderDistance && rustPerfGovernorEnabled()) {
+            optimizeRenderDistance = false;
+            LOGGER.warn("RustPerf governor is enabled or its state is unknown; FrameSentry will not "
+                    + "control render distance. Set governor=false in config/rustperf.json to give "
+                    + "FrameSentry ownership.");
+        }
         adaptiveOptions = List.of(
-                integerOption(options.getViewDistance(), config.optimizeRenderDistance(), config.minRenderDistance()),
+                integerOption(options.getViewDistance(), optimizeRenderDistance, config.minRenderDistance()),
                 integerOption(options.getSimulationDistance(), config.optimizeSimulationDistance(), config.minSimulationDistance()),
                 entityDistanceOption(options.getEntityDistanceScaling(), config.optimizeEntityDistance()),
                 enumOption(options.getParticles(), config.optimizeParticles(), PARTICLE_LEVELS),
@@ -124,6 +134,27 @@ public final class FrameSentryClient implements ClientModInitializer {
         lowFpsSamples = 0;
         recoverySamples = 0;
         LOGGER.info("Automatic FPS tuning started for this world.");
+    }
+
+    private static boolean rustPerfGovernorEnabled() {
+        Path configPath = FabricLoader.getInstance().getConfigDir().resolve("rustperf.json");
+        boolean rustPerfPresent = FabricLoader.getInstance().isModLoaded("rustperf") || Files.exists(configPath);
+        if (!rustPerfPresent) return false;
+        try {
+            if (Files.notExists(configPath)) {
+                LOGGER.warn("RustPerf is loaded, but config/rustperf.json is missing; avoiding render-distance ownership until it is readable.");
+                return true;
+            }
+            var setting = RustPerfConfigPolicy.governorEnabled(Files.readString(configPath));
+            if (setting.isEmpty()) {
+                LOGGER.warn("Could not find RustPerf's governor setting in config/rustperf.json; avoiding render-distance ownership.");
+                return true;
+            }
+            return setting.get();
+        } catch (IOException exception) {
+            LOGGER.warn("Could not read config/rustperf.json; avoiding render-distance ownership.", exception);
+            return true;
+        }
     }
 
     private static void finishSession() {

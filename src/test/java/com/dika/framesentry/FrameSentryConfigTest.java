@@ -15,16 +15,28 @@ class FrameSentryConfigTest {
     Path tempDir;
 
     @Test
-    void freshDefaultsUseTheRequestedFiveHundredFpsOptimizationTarget() {
-        assertEquals(500, FrameSentryConfig.defaults().targetFps());
+    void freshDefaultsAutoDetectTargetAndKeepOnlyAssignedControlsEnabled() {
+        FrameSentryConfig config = FrameSentryConfig.defaults();
+        assertEquals(0, config.targetFps());
+        assertEquals(8, config.minRenderDistance());
+        assertEquals(6, config.minSimulationDistance());
+        assertEquals(0.7, config.minEntityDistance());
+        assertEquals(48, config.minEntityRenderDistance());
+        assertEquals(32, config.minParticleRenderDistance());
+        assertEquals(32, config.minEntityShadowDistance());
+        assertEquals(1, config.minBiomeBlend());
+        assertFalse(config.optimizeSimulationDistance());
+        assertFalse(config.optimizeGraphics());
+        assertFalse(config.optimizeAmbientOcclusion());
+        assertFalse(config.optimizeBlockEntityRenderDistance());
     }
 
     @Test
-    void freshDefaultsKeepGlobalEntityShadowsAndEnableAdaptiveDistanceGate() {
+    void freshDefaultsKeepGlobalShadowsAndUnassignedBlockEntityGateOff() {
         FrameSentryConfig config = FrameSentryConfig.defaults();
 
         assertTrue(config.optimizeEntityRenderDistance());
-        assertTrue(config.optimizeBlockEntityRenderDistance());
+        assertFalse(config.optimizeBlockEntityRenderDistance());
         assertEquals(32, config.minBlockEntityRenderDistance());
         assertFalse(config.optimizeEntityShadows());
         assertTrue(config.optimizeEntityShadowDistance());
@@ -34,9 +46,9 @@ class FrameSentryConfigTest {
     void legacyConfigWithoutShadowKeysUsesSafeDefaults() {
         FrameSentryConfig config = new FrameSentryConfig(new Properties());
 
-        assertEquals(500, config.targetFps());
+        assertEquals(0, config.targetFps());
         assertTrue(config.optimizeEntityRenderDistance());
-        assertTrue(config.optimizeBlockEntityRenderDistance());
+        assertFalse(config.optimizeBlockEntityRenderDistance());
         assertFalse(config.optimizeEntityShadows());
         assertTrue(config.optimizeEntityShadowDistance());
     }
@@ -57,15 +69,42 @@ class FrameSentryConfigTest {
     }
 
     @Test
-    void migratesAndPersistsLegacyZeroTargetWhilePreservingOtherConfigText() throws IOException {
+    void migratesGeneratedLegacyDefaultsButKeepsCommentsAndCustomValues() throws IOException {
         Path path = tempDir.resolve("framesentry.properties");
-        String original = "# Keep this user comment\ntarget_fps=0\nenabled=false\n";
+        String original = "# Keep this user comment\n"
+                + "# target_fps=500 is the default optimization target; set 0 to follow the active cap.\n"
+                + "enabled=false\ntarget_fps=500\nmin_render_distance=2\nmin_simulation_distance=2\n"
+                + "min_entity_distance=1.2\nmin_entity_render_distance=24\nmin_particle_render_distance=24\n"
+                + "min_entity_shadow_distance=24\nmin_biome_blend=0\noptimize_simulation_distance=true\n"
+                + "optimize_graphics=true\noptimize_ambient_occlusion=true\n"
+                + "optimize_block_entity_render_distance=true\n";
         Files.writeString(path, original);
 
         FrameSentryConfig config = FrameSentryConfig.load(path);
 
-        assertEquals(500, config.targetFps());
-        assertEquals("# Keep this user comment\ntarget_fps=500\nenabled=false\n", Files.readString(path));
+        assertEquals(0, config.targetFps());
+        assertEquals(8, config.minRenderDistance());
+        assertEquals(6, config.minSimulationDistance());
+        assertEquals(1.2, config.minEntityDistance());
+        assertFalse(config.optimizeSimulationDistance());
+        String migrated = Files.readString(path);
+        assertTrue(migrated.startsWith("# Keep this user comment\n"));
+        assertTrue(migrated.contains("target_fps=0\n"));
+        assertTrue(migrated.contains("min_render_distance=8\n"));
+        assertTrue(migrated.contains("optimize_block_entity_render_distance=false\n"));
+        assertTrue(migrated.contains("enabled=false\n"));
+    }
+
+    @Test
+    void leavesAnExistingAutomaticTargetAlone() throws IOException {
+        Path path = tempDir.resolve("framesentry.properties");
+        String original = "target_fps=0\nenabled=false\n";
+        Files.writeString(path, original);
+
+        FrameSentryConfig config = FrameSentryConfig.load(path);
+
+        assertEquals(0, config.targetFps());
+        assertEquals(original, Files.readString(path));
     }
 
     @Test

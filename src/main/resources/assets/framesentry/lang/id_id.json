@@ -9,7 +9,7 @@
   "framesentry.section.gate_limits_entities_particles": "Batas entity dan partikel · %s/%s",
   "framesentry.section.gate_limits_shadows_block_entities": "Batas shadow dan block entity · %s/%s",
   "framesentry.setting.enabled": "Aktifkan tuning otomatis",
-  "framesentry.setting.target_fps": "Target FPS (0 ikut cap game)",
+  "framesentry.setting.target_fps": "Target FPS (0 = deteksi otomatis)",
   "framesentry.setting.auto_headroom_percent": "Jarak aman di bawah cap otomatis",
   "framesentry.setting.sample_ticks": "Interval sampling",
   "framesentry.setting.low_fps_samples": "Sampel FPS rendah sebelum kualitas diturunkan",

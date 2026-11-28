@@ -9,7 +9,7 @@
   "framesentry.section.gate_limits_entities_particles": "Entity and particle limits · %s/%s",
   "framesentry.section.gate_limits_shadows_block_entities": "Shadow and block-entity limits · %s/%s",
   "framesentry.setting.enabled": "Automatic tuning",
-  "framesentry.setting.target_fps": "FPS target (0 follows game cap)",
+  "framesentry.setting.target_fps": "FPS target (0 = auto-detect cap/refresh)",
   "framesentry.setting.auto_headroom_percent": "Headroom below automatic cap",
   "framesentry.setting.sample_ticks": "Sample interval",
   "framesentry.setting.low_fps_samples": "Low-FPS samples before reducing quality",
