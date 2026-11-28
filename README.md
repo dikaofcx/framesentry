@@ -29,7 +29,7 @@ On first launch, FrameSentry creates `config/framesentry.properties`. Edit it an
 - `entity_shadow_distance_step=8`: radius change on each adaptive step (1–32).
 - `min_render_distance`, `min_simulation_distance`, `min_entity_distance`, `entity_distance_step`, `min_biome_blend`: choose quality floors and adjustment size.
 
-An existing 0.4.0 config keeps its saved `target_fps` value. If it says `target_fps=0`, change it to `500` to use the new default target.
+On launch, an existing config with `target_fps=0` is migrated to the new default of `500`; any explicitly configured positive target is preserved. After migration, you can still set `target_fps=0` manually to follow the game's active cap or VSync refresh rate.
 
 ## Install and test this build
 
@@ -85,7 +85,7 @@ Pada peluncuran pertama, FrameSentry membuat `config/framesentry.properties`. Ed
 - `entity_shadow_distance_step=8`: perubahan radius tiap langkah adaptif (1–32).
 - `min_render_distance`, `min_simulation_distance`, `min_entity_distance`, `entity_distance_step`, `min_biome_blend`: atur batas kualitas dan besar langkah.
 
-Config dari 0.4.0 tetap mempertahankan nilai `target_fps` yang tersimpan. Kalau isinya `target_fps=0`, ubah ke `500` untuk menggunakan target default baru.
+Saat diluncurkan, config lama dengan `target_fps=0` otomatis dimigrasikan ke default baru `500`; target positif yang diatur sendiri tetap dipertahankan. Setelah migrasi, kamu tetap bisa mengatur `target_fps=0` secara manual untuk mengikuti cap game atau refresh rate VSync.
 
 ## Instalasi dan tes build ini
 

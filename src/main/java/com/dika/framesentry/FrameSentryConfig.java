@@ -3,12 +3,19 @@ package com.dika.framesentry;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.StringReader;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Properties;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import net.fabricmc.loader.api.FabricLoader;
 
 final class FrameSentryConfig {
+    private static final Pattern ZERO_TARGET_FPS_LINE = Pattern.compile(
+            "(?m)^([\\t ]*target_fps[\\t ]*(?:[=:][\\t ]*|[\\t ]+))([+-]?0+)([\\t ]*)(?=\\r?$)");
+
     private static final String DEFAULTS = """
             # FrameSentry FPS Booster settings. Edit before launch; no chat commands are required.
             # target_fps=500 is the default optimization target; set 0 to follow the active cap.
@@ -51,7 +58,10 @@ final class FrameSentryConfig {
     }
 
     static FrameSentryConfig load() throws IOException {
-        Path path = configPath();
+        return load(configPath());
+    }
+
+    static FrameSentryConfig load(Path path) throws IOException {
         if (Files.notExists(path)) {
             Files.createDirectories(path.getParent());
             Files.writeString(path, DEFAULTS);
@@ -60,7 +70,50 @@ final class FrameSentryConfig {
         try (InputStream input = Files.newInputStream(path)) {
             values.load(input);
         }
+        if (migrateLegacyZeroTarget(values)) {
+            persistTargetFpsMigration(path);
+        }
         return new FrameSentryConfig(values);
+    }
+
+    private static boolean migrateLegacyZeroTarget(Properties values) {
+        String configuredTarget = values.getProperty("target_fps");
+        if (configuredTarget == null) return false;
+        try {
+            if (Integer.parseInt(configuredTarget.trim()) != 0) return false;
+        } catch (NumberFormatException ignored) {
+            return false;
+        }
+        values.setProperty("target_fps", "500");
+        return true;
+    }
+
+    private static void persistTargetFpsMigration(Path path) throws IOException {
+        String original = Files.readString(path);
+        Matcher matcher = ZERO_TARGET_FPS_LINE.matcher(original);
+        StringBuilder migrated = new StringBuilder(original.length());
+        int replacements = 0;
+        while (matcher.find()) {
+            matcher.appendReplacement(migrated, Matcher.quoteReplacement(
+                    matcher.group(1) + "500" + matcher.group(3)));
+            replacements++;
+        }
+        matcher.appendTail(migrated);
+        if (replacements == 0) {
+            throw new IOException("Could not safely persist target_fps migration in " + path);
+        }
+
+        Path temporary = Files.createTempFile(path.getParent(), path.getFileName().toString(), ".tmp");
+        try {
+            Files.writeString(temporary, migrated);
+            try {
+                Files.move(temporary, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException ignored) {
+                Files.move(temporary, path, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(temporary);
+        }
     }
 
     static FrameSentryConfig defaults() {
